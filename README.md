@@ -1,24 +1,27 @@
-# Local Transcriber Pro 3.7.1
+# Local Transcriber Pro 3.7.2
 
 **Private transcription. Offline conversation translation. Readable, speakable results.**
 
-[Français](#francais) · [Download Windows 3.7.1](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.1/LocalTranscriberPro-3.7.1-Windows-x64-Setup.exe) · [All releases](https://github.com/vhaloo/LocalTranscriberPro/releases) · [Conversation guide](docs/TRANSLATION.md) · [Complete language list and measured error rates](#langues) · [Validation](docs/VALIDATION_3.7.md)
+[Français](#francais) · [Download Windows 3.7.2](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.2/LocalTranscriberPro-3.7.2-Windows-x64-Setup.exe) · [All releases](https://github.com/vhaloo/LocalTranscriberPro/releases) · [Conversation guide](docs/TRANSLATION.md) · [Complete language list and measured error rates](#langues) · [Validation](docs/VALIDATION_3.7.md)
 
-![Local Transcriber Pro 3.7.1: English interface with Spanish–English conversation and optional French](docs/images/local-transcriber-pro-3.7.1-universal.jpg)
+![Local Transcriber Pro 3.7.2: English interface with Spanish–English conversation and optional French](docs/images/local-transcriber-pro-3.7.2-universal.jpg)
 
-*The Windows interface in English, with an illustrative conversation.*
+*The desktop interface in English, with an illustrative conversation.*
 
 Local Transcriber Pro turns microphone recordings, audio/video files and explicitly requested online videos into text on your own computer. Choose a workspace with **guided setup**, review your choices, and adjust explained settings in English or French. One selected speech model stays prepared on demand, with automatic full-quality CPU paging for small computers. Universal live translation, originals, reverse translation, the optional third language, per-line speech, audience display and signed idle Windows updates are retained.
 
 No API key, subscription or cloud inference is required. Download speech/translation models once; prepared models work offline. English and French reading voices are included in the desktop packages. Other voices are downloaded individually with your acceptance.
 
-## New in 3.7.1 / Nouveautés
+## New in 3.7.2 / Nouveautés
 
-- The setup review puts the microphone, model and languages together. The translation destination appears when translation is enabled. Selecting the current task or priority again keeps the fine-tuning.
-- Language search puts an exact code first. **Enter** selects that code or a single match, and **Escape** returns to the previous dialog.
-- All eight current screenshots use the English interface. The gallery and five package links are checked in CI.
+- **A clearer workspace.** Choose files, record or enter a video link in the source panel. The transcript toolbar keeps **Find**, **Copy** and **Export** visible. Open **More** for vocabulary or to clear the current text.
+- **Smoother long sessions.** New turns append in the transcript and audience windows. If you scroll back to read, new text keeps arriving below your current view. File checks and history indexing run in the background.
+- **Safer recovery.** Recording checkpoints save recovered text during capture, and speaker labels are added without replacing the words you've edited.
+- **GPU preload and speaker labels.** The already-downloaded speech model can preload at startup on eligible NVIDIA GPUs. Conferences, files and video links identify speakers by default. Each mode remembers its own choice, and uncertain passages stay unlabeled.
 
-**En français** — L’assistant précise le microphone et le modèle dans le récapitulatif. La destination apparaît quand la traduction est activée. Le sélecteur de langues accepte un code exact avec **Entrée** et **Échap** revient à la fenêtre précédente.
+**En français.** Le bouton principal de chaque mode est dans le panneau source. Le transcript garde **Rechercher**, **Copier** et **Exporter** visibles. Les nouvelles phrases s’ajoutent sans faire défiler le passage que vous relisez. L’identification des locuteurs est activée pour les conférences, les fichiers et les liens vidéo.
+
+**GPU preload.** Show advanced settings to find the switch under **Recognition → Device**. Startup uses local weights. It needs at least 10 GiB of dedicated NVIDIA memory, 6 GiB currently free and enough for the selected model, plus 16 GiB total system RAM and 4 GiB available. On lighter PCs or with busy GPU memory, preparation waits for the requested job.
 
 ### Guided setup and settings / Assistant et paramètres
 
@@ -31,9 +34,9 @@ No API key, subscription or cloud inference is required. Download speech/transla
 
 **Français :** **M’aider à choisir** propose quatre étapes : usage, langues et micro, priorités et lisibilité, puis récapitulatif. Rien n’est enregistré ni téléchargé avant vos actions ultérieures de transcription ou de préparation. Les réglages sont expliqués sur place, au survol, au clavier et par un bouton **?**. L’interface suit la langue du système pour les nouveaux profils (**français/anglais**, anglais pour les autres langues système) ; le choix manuel reste mémorisé dans **Paramètres → Application**. Les langues parlées et traduites restent indépendantes. Tous les usages et outils précédents sont conservés.
 
-![Choose a workspace and interface language in guided setup](docs/images/local-transcriber-pro-3.7.1-wizard.jpg)
+![Choose a workspace and interface language in guided setup](docs/images/local-transcriber-pro-3.7.2-wizard.jpg)
 
-![Review the model, microphone, and languages before applying](docs/images/local-transcriber-pro-3.7.1-setup-review.jpg)
+![Review the model, microphone, and languages before applying](docs/images/local-transcriber-pro-3.7.2-setup-review.jpg)
 
 [Step-by-step guide / Guide pas à pas](docs/GETTING_STARTED.md)
 
@@ -48,14 +51,14 @@ No API key, subscription or cloud inference is required. Download speech/transla
 
 **Français :** l’application détecte le matériel et retient **un seul modèle de reconnaissance** pour le profil choisi. Le premier usage ou **Préparer ce modèle** le télécharge ; consulter la liste ou changer de mode ne télécharge rien. **Précision OpenAI** privilégie Whisper large-v3, y compris sur petit ordinateur via CPU int8 et mémoire virtuelle si nécessaire. Cela peut être extrêmement lent et reste soumis à la mémoire que le système accepte réellement d’allouer. **Rapidité** conserve un choix plus léger. La traduction et les outils ne se préparent que pour les fonctions utilisées. Aucun catalogue complet n’est téléchargé en arrière-plan.
 
-![One selected recognizer; preparation stays on demand](docs/images/local-transcriber-pro-3.7.1-models.jpg)
+![One selected recognizer; preparation stays on demand](docs/images/local-transcriber-pro-3.7.2-models.jpg)
 
-![Automatic full-quality model on a simulated 4 GB computer](docs/images/local-transcriber-pro-3.7.1-memory.jpg)
+![Automatic full-quality model on a simulated 4 GB computer](docs/images/local-transcriber-pro-3.7.2-memory.jpg)
 
 ## Retained workspace improvements / Interface conservée
 
 - **Task-first workspace:** files, live translation, conference, dictation and online video stay together on the left. Review, audience display, typed replies, offline preparation and confidential sessions remain one click away. Detailed recognition, voice and storage controls live in **Settings** (`Ctrl+,`).
-- **More room for text:** the live transcript is 468 pixels high at 1320×990 and 246 at 1024×768 in the controlled Windows layout check. File mode provides 626 and 404 pixels respectively, with spoken language visible above the source. Fonts, F11 reading, pause/stop and the audience window remain available. These are measured layouts, not a promise for every display scale.
+- **More room for text:** primary actions appear above the optional controls. In simple mode, recording controls and voice tools appear when relevant. Fonts, F11 reading, pause/stop and the audience window remain available. These are measured layouts, not a promise for every display scale.
 - **OpenAI accuracy by default:** the full local Whisper large-v3 checkpoint is preferred. CPU int8 and isolated CPU paging retain accuracy when GPU/physical RAM is limited; the Speed profile offers lighter models. Qwen, Parakeet and the maximum language-coverage profile remain selectable. This provider preference does not claim measured superiority over every other recognizer.
 - **Find in transcript:** `Ctrl+F`, literal search, Enter/Shift+Enter navigation, Escape to close, and a 1,000-result bound. Shaped Arabic display also searches associated logical text and may highlight the complete matching line. Search never edits or speaks the transcript.
 - **Clearer behavior:** empty-workspace guidance stays out of exports; file/video tasks do not open microphone monitoring; language changes preserve the active conversation and reopen the audience display. Loaded-model summaries follow the actual engine status.
@@ -91,27 +94,27 @@ Speech coverage depends on the available voice catalogue or installed compatible
 <details>
 <summary>More screenshots in English / Autres captures en anglais</summary>
 
-![File workspace with empty-state guidance](docs/images/local-transcriber-pro-3.7.1-files.jpg)
+![File workspace with empty-state guidance](docs/images/local-transcriber-pro-3.7.2-files.jpg)
 
-![Four settings pages with visible explanations and contextual help](docs/images/local-transcriber-pro-3.7.1-settings.jpg)
+![Four settings pages with visible explanations and contextual help](docs/images/local-transcriber-pro-3.7.2-settings.jpg)
 
-![Independent audience window filtered to English with click-to-speak](docs/images/local-transcriber-pro-3.7.1-audience.jpg)
+![Independent audience window filtered to English with click-to-speak](docs/images/local-transcriber-pro-3.7.2-audience.jpg)
 
 
-*All eight current captures show the 3.7.1 Windows interface in English. They use demonstration data and hardware profiles, including a simulated 4 GB computer in the memory catalogue.*
+*All eight screenshots show the 3.7.2 desktop interface in English. They use demonstration data and hardware profiles, including a simulated 4 GB computer in the memory catalogue.*
 
 </details>
 
 ## Install
 
-[Latest release and checksums](https://github.com/vhaloo/LocalTranscriberPro/releases/tag/v3.7.1)
+[Latest release and checksums](https://github.com/vhaloo/LocalTranscriberPro/releases/tag/v3.7.2)
 
 | Platform | Recommended package | Compressed size, decimal GB | Status |
 |---|---|---:|---|
-| Windows 10/11 x64 | [3.7.1 installer](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.1/LocalTranscriberPro-3.7.1-Windows-x64-Setup.exe) | 2.107 | Self-contained, per-user installation; CUDA and CPU runtimes included |
-| Windows x64, CPU package | [Lighter CPU installer](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.1/LocalTranscriberPro-3.7.1-Windows-x64-CPU-Setup.exe) | 0.433 | Same functions on CPU; NVIDIA runtime omitted; updater preserves this package choice |
-| macOS, Apple Silicon (arm64) | [3.7.1 experimental DMG](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.1/LocalTranscriberPro-3.7.1-macOS-arm64-experimental.dmg) | 0.620 | Experimental; macOS 15 recommended, automated CPU/voice checks; no Intel package |
-| Linux x86-64 | [3.7.1 experimental AppImage](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.1/LocalTranscriberPro-3.7.1-Linux-x86_64-experimental.AppImage) · [Portable archive](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.1/LocalTranscriberPro-3.7.1-Linux-x86_64-experimental.tar.gz) | 0.774 / 0.769 | Experimental; built and checked on Ubuntu 24.04; other distributions unverified |
+| Windows 10/11 x64 | [3.7.2 installer](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.2/LocalTranscriberPro-3.7.2-Windows-x64-Setup.exe) | ≈2.1 | Self-contained, per-user installation; CUDA and CPU runtimes included |
+| Windows x64, CPU package | [Lighter CPU installer](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.2/LocalTranscriberPro-3.7.2-Windows-x64-CPU-Setup.exe) | ≈0.43 | Same functions on CPU; NVIDIA runtime omitted; updater preserves this package choice |
+| macOS, Apple Silicon (arm64) | [3.7.2 experimental DMG](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.2/LocalTranscriberPro-3.7.2-macOS-arm64-experimental.dmg) | ≈0.62 | Experimental; macOS 15 recommended, automated CPU/voice checks; no Intel package |
+| Linux x86-64 | [3.7.2 experimental AppImage](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.2/LocalTranscriberPro-3.7.2-Linux-x86_64-experimental.AppImage) · [Portable archive](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.2/LocalTranscriberPro-3.7.2-Linux-x86_64-experimental.tar.gz) | ≈0.77 / 0.77 | Experimental; built and checked on Ubuntu 24.04; other distributions unverified |
 
 **macOS/Linux are experimental distributions.** Native CPU recognition and bundled French/English voices pass automated checks, but physical installation, microphones and GPU acceleration have not been validated on these platforms. The Mac app has an ad-hoc signature and is not Apple-notarized. [Installation, first launch and known limits](docs/EXPERIMENTAL_DESKTOP_3.7.md). Windows retains its validated stable installer.
 
@@ -134,7 +137,7 @@ Windows quietly checks official GitHub releases at each enabled startup. A new v
 | All current recognizers, translation, voices and optional tools | ~53 GB | **95 GB prudent budget** including preparation and possible Windows Hub duplicate caches |
 | Saved microphone audio | ~115 MB per recorded hour | Adds to the chosen output folder, plus text exports |
 
-**Windows 3.7.1 storage measured after installation** — 5.35 GB for the full runtime before model caches. The full installer is 2.107 GB and the CPU installer is 0.433 GB. The release lists exact byte counts and signed hashes. The storage table uses conservative Windows planning estimates.
+**Windows storage planning.** Allow about 5.4 GB for the full application before model caches. Package sizes are approximate. The release lists exact byte counts and signed hashes.
 
 These are conservative Windows package/catalogue estimates; Mac/Linux packages are generally smaller. **There is no finite maximum**: recordings, exports, extra model revisions and caches can continue growing. The 95 GB figure is a planning budget, not a hard ceiling. Preparing every model is optional and is never automatic. The minimum Tiny budget describes the optional lightweight choice; the default accuracy checkpoint needs its own ~3.1 GB download. OS paging needs additional free space outside these model-file estimates. A build environment needs extra space beyond these user-installation budgets.
 
@@ -251,9 +254,9 @@ The current application starts from `main.py`; native builds use `packaging/Loca
 <a id="francais"></a>
 ## Français
 
-**Transcrire, traduire et relire à voix haute sur votre ordinateur.** La 3.7.1 clarifie le récapitulatif de l’assistant et accélère le choix des langues au clavier. L’interface suit la langue du système (français ou anglais) pour les nouveaux profils. **M’aider à choisir** prépare vos réglages sans lancer de capture ni de téléchargement. [Guide de démarrage](docs/GETTING_STARTED.md). L’application retient un seul modèle et le prépare au premier usage ou sur demande. Parcourir la liste ne télécharge rien ; chaque modèle offre **Télécharger** et **Supprimer**, avec confirmation pour le nettoyage. **Précision OpenAI** privilégie Whisper large-v3, avec CPU int8 et mémoire virtuelle sur petit ordinateur si nécessaire : cela peut être extrêmement lent et reste soumis aux allocations que le système accepte. **Rapidité** conserve un choix plus léger. La traduction live, les voix au clic, la révision, les réponses écrites et lues, la préparation hors ligne, les sessions chiffrées et les mises à jour signées sont conservées. [Installer Windows 3.7.1](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.1/LocalTranscriberPro-3.7.1-Windows-x64-Setup.exe).
+**Transcrire, traduire et relire à voix haute sur votre ordinateur.** La 3.7.2 simplifie les commandes et garde le transcript réactif pendant les longues sessions. L’interface suit la langue du système (français ou anglais) pour les nouveaux profils. **M’aider à choisir** prépare vos réglages sans lancer de capture ni de téléchargement. [Guide de démarrage](docs/GETTING_STARTED.md). L’application retient un seul modèle et le prépare au premier usage ou sur demande. Parcourir la liste ne télécharge rien ; chaque modèle offre **Télécharger** et **Supprimer**, avec confirmation pour le nettoyage. **Précision OpenAI** privilégie Whisper large-v3, avec CPU int8 et mémoire virtuelle sur petit ordinateur si nécessaire : cela peut être extrêmement lent et reste soumis aux allocations que le système accepte. **Rapidité** conserve un choix plus léger. La traduction live, les voix au clic, la révision, les réponses écrites et lues, la préparation hors ligne, les sessions chiffrées et les mises à jour signées sont conservées. [Installer Windows 3.7.2](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.2/LocalTranscriberPro-3.7.2-Windows-x64-Setup.exe).
 
-**Paquets expérimentaux 3.7.1 :** [Mac Apple Silicon](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.1/LocalTranscriberPro-3.7.1-macOS-arm64-experimental.dmg), [Linux x86-64 AppImage](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.1/LocalTranscriberPro-3.7.1-Linux-x86_64-experimental.AppImage) et [archive Linux](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.1/LocalTranscriberPro-3.7.1-Linux-x86_64-experimental.tar.gz). La reconnaissance CPU et les voix livrées passent les contrôles automatisés natifs ; installation réelle, microphone et accélération GPU restent à valider. macOS 15 et Ubuntu 24.04 servent de référence. Le Mac Intel n'est pas couvert, et le paquet Mac n'est pas notarisé par Apple. [Guide d'installation et limites](docs/EXPERIMENTAL_DESKTOP_3.7.md).
+**Paquets expérimentaux 3.7.2 :** [Mac Apple Silicon](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.2/LocalTranscriberPro-3.7.2-macOS-arm64-experimental.dmg), [Linux x86-64 AppImage](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.2/LocalTranscriberPro-3.7.2-Linux-x86_64-experimental.AppImage) et [archive Linux](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v3.7.2/LocalTranscriberPro-3.7.2-Linux-x86_64-experimental.tar.gz). La reconnaissance CPU et les voix livrées passent les contrôles automatisés natifs ; installation réelle, microphone et accélération GPU restent à valider. macOS 15 et Ubuntu 24.04 servent de référence. Le Mac Intel n'est pas couvert, et le paquet Mac n'est pas notarisé par Apple. [Guide d'installation et limites](docs/EXPERIMENTAL_DESKTOP_3.7.md).
 
 Choisissez votre langue, lancez l'enregistrement et parlez chacun votre tour. L'original apparaît en blanc, la traduction juste dessous en vert. Deux langues détectées avec suffisamment de confiance forment automatiquement une paire : chaque interlocuteur est traduit vers l'autre. Vous pouvez fixer l'autre langue et ajouter une troisième traduction en bleu. Les menus permettent une recherche par nom ou code de langue.
 
@@ -267,13 +270,13 @@ La reconnaissance utilise Whisper, Qwen, Parakeet ou le nouveau **Omnilingual 1B
 
 L'application conserve les fichiers audio/vidéo, les conférences, la dictée sans fin, les vidéos en ligne, les étiquettes de personnes, le vocabulaire, l'historique, la récupération et les exports TXT/SRT/VTT/CSV/JSON. Les modèles préparés fonctionnent hors ligne ; seul leur téléchargement initial, les vidéos explicitement demandées et la vérification activée des mises à jour utilisent Internet. Les voix MMS ont une licence non commerciale indiquée dans la banque.
 
-Au démarrage, une nouvelle version officielle est proposée. Sous Windows, accepter lance le téléchargement vérifié, la sauvegarde, l'installation et le redémarrage de l'application. Les données existantes sont conservées. [Mode d'emploi complet](docs/TRANSLATION.md) · [Vérifications 3.7.1](docs/VALIDATION_3.7.md) · [Mesures multilingues antérieures](docs/VALIDATION_3.1.md).
+Au démarrage, une nouvelle version officielle est proposée. Sous Windows, accepter lance le téléchargement vérifié, la sauvegarde, l'installation et le redémarrage de l'application. Les données existantes sont conservées. [Mode d'emploi complet](docs/TRANSLATION.md) · [Vérifications 3.7.2](docs/VALIDATION_3.7.md) · [Mesures multilingues antérieures](docs/VALIDATION_3.1.md).
 
 <!-- BEGIN GENERATED LANGUAGE INVENTORY -->
 <a id="langues"></a>
 ## Liste complète des langues et fiabilité
 
-**Complete language inventory / Inventaire intégral — version 3.7.1, sources vérifiées le 2026-10-08.** Toutes les listes figurent ci-dessous dans ce README. Dépliez les tableaux pour parcourir les langues ; les codes permettent de distinguer les variantes et écritures.
+**Complete language inventory / Inventaire intégral — version 3.7.2, sources vérifiées le 2026-10-08.** Toutes les listes figurent ci-dessous dans ce README. Dépliez les tableaux pour parcourir les langues ; les codes permettent de distinguer les variantes et écritures.
 
 [Mesures disponibles](#mesures-langues) · [Omnilingual](#langues-omnilingual) · [Whisper / Qwen / Parakeet](#langues-autres-asr) · [Traduction](#langues-traduction) · [Voix](#langues-voix)
 

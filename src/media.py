@@ -2,12 +2,44 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
 
+from src.jobs import check_cancelled
+
 SAMPLE_RATE = 16000
+
+
+def collect_media_paths(paths, extensions, cancel_event=None, *, include_folders=False) -> list[str]:
+    """Discover a batch in source order, without crossing directory symlinks."""
+    def candidates(path: Path):
+        if include_folders and path.is_dir():
+            for folder, directories, files in os.walk(path):
+                check_cancelled(cancel_event)
+                directories.sort()
+                yield from (Path(folder) / name for name in sorted(files))
+        else:
+            yield path
+
+    sources = {}
+    for raw in paths:
+        check_cancelled(cancel_event)
+        if not raw:
+            continue
+        for path in candidates(Path(raw)):
+            check_cancelled(cancel_event)
+            if path.suffix.lower() not in extensions:
+                continue
+            try:
+                if path.is_file():
+                    resolved = path.resolve()
+                    sources.setdefault(resolved, str(resolved))
+            except (OSError, RuntimeError):
+                continue
+    return list(sources.values())
 
 
 def iter_audio_chunks(source: str | np.ndarray, seconds: float = 25.0) -> Iterator[tuple[float, np.ndarray]]:

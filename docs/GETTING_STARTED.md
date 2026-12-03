@@ -24,7 +24,9 @@ Dans l’assistant, la destination de traduction apparaît lorsque vous activez 
 
 Chaque réglage comprend une explication lisible. Le bouton **?** ouvre la même aide ; le survol ou le focus clavier l’affiche en bulle. **F1** affiche l’aide de la commande ciblée, **Échap** ferme d’abord cette bulle. Masquer les réglages avancés conserve leurs valeurs.
 
-La langue parlée est aussi accessible juste au-dessus de la source pour les usages ordinaires. En traduction live, les trois sélecteurs de conversation restent au premier plan. **Autres outils de session** développe les outils moins fréquents, sans retirer de fonction. **Ctrl+,** ouvre les paramètres ; **Ctrl+F** cherche dans le texte ; **F11** agrandit la lecture et **A− / A+** modifie sa taille.
+La langue parlée est aussi accessible juste sous les commandes de source pour les usages ordinaires. En traduction live, les trois sélecteurs de conversation restent au premier plan. **Autres outils de session** développe les outils moins fréquents, sans retirer de fonction. **Ctrl+,** ouvre les paramètres ; **Ctrl+F** cherche dans le texte ; **F11** agrandit la lecture et **A− / A+** modifie sa taille.
+
+La commande principale de chaque mode apparaît au-dessus des réglages de langue et de locuteur. Dans le transcript, **Plus** permet de modifier le vocabulaire ou d’effacer le texte. Vous pouvez relire les passages précédents pendant que les nouveaux arrivent.
 
 ## Préparer sans télécharger inutilement
 

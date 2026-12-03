@@ -10,6 +10,7 @@ from src.audio import AudioRecorder
 from src.guided_setup import PROFILES, TASKS, SetupAnswers, setup_plan
 from src.i18n import Translator
 from src.models import model_label
+from src.settings import speaker_detection_for
 from src.tooltip import ToolTip
 from src.translation_languages import language_label
 from src.translation_ui import LanguagePickerDialog
@@ -157,7 +158,7 @@ class SetupWizard(ManagedToplevel):
 
     def use_changed(self, task):
         self.answers.translate = task == "universal"
-        self.answers.speakers = task == "conference"
+        self.answers.speakers = speaker_detection_for(self.app.settings, task)
         self.answers.click_speech = self.app.settings.get("speech_click_live" if task == "universal" else "speech_click", task == "universal")
         self.answers.chunk_seconds = 12 if task == "universal" else 10 if task == "dictation" else 30
 

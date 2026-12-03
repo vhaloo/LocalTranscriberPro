@@ -323,14 +323,19 @@ class TranslationEngine:
         """Resolve earlier lines once both conversation languages are known."""
         if self.router is None or len(self.router.pair) != 2:
             return segments
+        pair = list(self.router.pair)
         completed = []
         for segment in segments:
             if "source_text" not in segment or segment.get("routing_generation", self.routing_generation) != self.routing_generation:
                 completed.append(segment)
                 continue
-            item = dict(segment, conversation_pair=list(self.router.pair))
-            destination = self.router.destination(item.get("source_language"), None, "")
-            if destination and (item.get("translation_pending") or item.get("target_language") != destination):
+            destination = self.router.destination(segment.get("source_language"), None, "")
+            needs_translation = destination and (segment.get("translation_pending") or segment.get("target_language") != destination)
+            if not needs_translation and segment.get("conversation_pair") == pair:
+                completed.append(segment)
+                continue
+            item = dict(segment, conversation_pair=pair)
+            if needs_translation:
                 if item.get("edited") or item.get("translation_edited"):
                     completed.append(item)
                     continue

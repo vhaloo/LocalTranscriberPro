@@ -24,7 +24,7 @@ import numpy as np
 from platformdirs import user_cache_dir
 
 from src.confidence import annotate_recognition
-from src.hardware import HardwareProfile, detect_hardware
+from src.hardware import HardwareProfile, ModelCompatibility, detect_hardware
 from src.jobs import check_cancelled
 from src.model_cache import complete_modern_ids, local_whisper_path
 from src.models import (
@@ -186,12 +186,43 @@ class TranscriberEngine:
         if options.target_language:
             self.translator.reset_conversation(options.target_language, options.partner_language)
 
+    def preload_cuda(
+        self, model_id: str, device_mode: str, options: TranscriptionOptions,
+        status_callback: LoadStatusCallback | None = None,
+    ) -> EngineStatus | None:
+        """Warm only a cached GPU recognizer, without replacing a resident engine."""
+        if not self.hardware.can_preload_cuda(device_mode):
+            return None
+        with self._load_lock:
+            check_cancelled(options.cancel_event)
+            if self.model is not None:
+                return None
+            self.hardware.refresh_resources()
+            selection = self.hardware.cuda_preload_selection(
+                model_id, device_mode, self.cached_model_ids(), options.language, options.task
+            )
+            if selection is None:
+                return None
+            try:
+                status = self._load_model_unlocked(
+                    model_id, device_mode, status_callback, replace(options, offline=True),
+                    preload_selection=selection,
+                )
+                check_cancelled(options.cancel_event)
+            except Exception:
+                self.unload_model()
+                raise
+            logging.info("Startup GPU preload ready: model=%s device=%s", status.model_id, status.device)
+            return status
+
     def _load_model_unlocked(
         self,
         model_id: str,
         device_mode: str = "auto",
         status_callback: LoadStatusCallback | None = None,
         options: TranscriptionOptions | None = None,
+        *,
+        preload_selection: ModelCompatibility | None = None,
     ) -> EngineStatus:
         def report(stage: str, selected_model: str, device: str) -> None:
             if status_callback:
@@ -211,13 +242,17 @@ class TranscriberEngine:
             return self.current_status
 
         report("resource_check", model_id, device_mode)
-        self.unload_model()
-        self.hardware.refresh_resources()
-        cached = self.cached_model_ids()
-        compatibility = self.hardware.selection_compatibility(
-            model_id, device_mode, cached,
-            options.language if options else None, options.task if options else "transcribe",
-        )
+        if preload_selection is None:
+            self.unload_model()
+            self.hardware.refresh_resources()
+            cached = self.cached_model_ids()
+            compatibility = self.hardware.selection_compatibility(
+                model_id, device_mode, cached,
+                options.language if options else None, options.task if options else "transcribe",
+            )
+        else:
+            compatibility = preload_selection
+            cached = self.cached_model_ids()
         requested_model = compatibility.model_id
         if not get_model(requested_model).supports(options.language if options else None, options.task if options else "transcribe"):
             raise RuntimeError("No speech model supports the requested language/task with the current resources.")
@@ -285,9 +320,10 @@ class TranscriberEngine:
                 or self.device != target_device
                 or self.compute_type != compute
             ):
-                self.unload_model()
+                if preload_selection is None:
+                    self.unload_model()
                 attempts: list[tuple[str, str]] = [(requested_model, target_device)]
-                if target_device in {"cuda", "metal"} and normalized_device == "auto":
+                if preload_selection is None and target_device in {"cuda", "metal"} and normalized_device == "auto":
                     cpu_check = self.hardware.model_compatibility(
                         requested_model, "cpu", requested_model in cached
                     )
@@ -331,7 +367,7 @@ class TranscriberEngine:
                             attempt_model,
                             attempt_device,
                         )
-                if not loaded and target_device in {"cuda", "metal"}:
+                if not loaded and preload_selection is None and target_device in {"cuda", "metal"}:
                     spec = get_model(requested_model)
                     enough_headroom = (
                         target_device == "metal"
@@ -350,7 +386,7 @@ class TranscriberEngine:
                     check_cancelled(options.cancel_event if options else None)
                     # A GPU failure may retry the same checkpoint in an isolated
                     # CPU process. Do not fetch smaller or older checkpoints.
-                    if (self._isolated_cpu and model_id == AUTO_MODEL_ID
+                    if (preload_selection is None and self._isolated_cpu and model_id == AUTO_MODEL_ID
                             and normalized_device in {"auto", "cpu"}
                             and self.hardware.model_compatibility(requested_model, "cpu-virtual", requested_model in cached).supported):
                         return self._load_cpu_worker(requested_model, model_id, normalized_device,

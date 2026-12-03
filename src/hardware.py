@@ -309,6 +309,30 @@ class HardwareProfile:
             return self._quality_compatibility(model_id, device_mode, model_id in cached)
         return self.model_compatibility(model_id, device_mode, model_id in cached)
 
+    def can_preload_cuda(self, device_mode: str) -> bool:
+        return (self.normalize_device(device_mode) in {"auto", "cuda"}
+                and self.nvidia_detected and (self.ctranslate_cuda or self.torch_cuda)
+                and self.gpu_vram_gb >= 10 and self.ram_gb >= 16)
+
+    def cuda_preload_selection(
+        self, requested: str, device_mode: str, cached_model_ids: Iterable[str],
+        language: str | None = None, task: str = "transcribe",
+    ) -> ModelCompatibility | None:
+        """Admit early GPU loads only when measured headroom and local weights suffice."""
+        free = self.gpu_vram_free_gb
+        if (not self.can_preload_cuda(device_mode) or free is None or free < 6
+                or self.effective_available_ram_gb < 4):
+            return None
+        cached = set(cached_model_ids)
+        selection = self.selection_compatibility(requested, device_mode, cached, language, task)
+        spec = get_model(selection.model_id)
+        if (not selection.supported or selection.device != "cuda" or spec.model_id not in cached
+                or free < spec.vram_gb or not spec.supports(language, task)):
+            return None
+        if spec.family == "whisper" and not self.ctranslate_cuda:
+            return None
+        return selection
+
     def fast_recommended_model(
         self,
         device_mode: str = "auto",
@@ -391,8 +415,7 @@ class HardwareProfile:
             _, total, free, driver = _nvidia_details()
             if total:
                 self.gpu_vram_gb = total
-            if total:
-                self.gpu_vram_free_gb = free
+            self.gpu_vram_free_gb = free if total else None
             if driver:
                 self.nvidia_driver = driver
 
@@ -431,6 +454,7 @@ def _nvidia_details() -> tuple[str, float, float, str]:
             text=True,
             timeout=5,
             check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         first = result.stdout.strip().splitlines()[0]
         name, total, free, driver = [part.strip() for part in first.rsplit(",", 3)]

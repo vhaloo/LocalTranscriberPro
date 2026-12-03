@@ -7,6 +7,7 @@ import threading
 import time
 from dataclasses import replace
 from pathlib import Path
+from tkinter import messagebox
 from typing import Any
 
 import numpy as np
@@ -35,13 +36,17 @@ class RecordingMixin:
             device_index = int(microphone.split(":", 1)[0]) if ":" in microphone else None
         except ValueError:
             device_index = None
+        prefix = "Conversation" if self.preset == "universal" else ("Conference" if self.preset == "conference" else "Dictation")
+        try:
+            self.active_recording_base = None if config.get("private") else self._new_output_base(prefix)
+        except OSError as error:
+            messagebox.showerror(self.t("error"), self.t("job_error", error=str(error)), parent=self)
+            return
         self.session_controller = SessionController()
         self.session_controller.configure_languages(config.get("target_language") or self.translation_target, config.get("partner_language"), config.get("third_language"))
         self.current_session_base = None
         self.transcript_data = []
         self.recording_offset = 0.0
-        prefix = "Conversation" if self.preset == "universal" else ("Conference" if self.preset == "conference" else "Dictation")
-        self.active_recording_base = self._new_output_base(prefix)
         self.render_transcript()
         self._start_job(0)
         if not self._model_is_armed(config):
@@ -58,6 +63,8 @@ class RecordingMixin:
         segments_all: list[dict[str, Any]] = []
         spool: RecordingSpool | None = None
         completed = False
+        base = None if config.get("private") else self.active_recording_base
+        next_checkpoint = 0.0
         try:
             resolved = self.hardware.resolve_model(
                 config["model"], config["device"], self.engine.cached_model_ids()
@@ -68,7 +75,7 @@ class RecordingMixin:
             )
             self.last_engine_status = status
             check_cancelled(self.cancel_event)
-            spool = (TransientSpool() if config.get("private") else RecordingSpool(self.active_recording_base.with_suffix(".wav")))
+            spool = TransientSpool() if config.get("private") else RecordingSpool(base.with_suffix(".wav"))
             self.recording_spool = spool
             options = self.transcribe_options(config)
             self.engine.reset_translation_session(options)
@@ -124,12 +131,11 @@ class RecordingMixin:
                 else:
                     self._safe_ui(self._append_segments, shifted)
                 self._safe_ui(self._pipeline_activity, "waiting")
-                segments_all = self.session_controller.snapshot(segments_all)
                 # The worker owns this snapshot. It never depends on whether
                 # the UI has already consumed its queued segment event.
-                if not config.get("private"):
-                    write_export(self.active_recording_base.with_suffix(".json"), segments_all)
-                    write_export(self.active_recording_base.with_suffix(".txt"), segments_all, self.transcript_format_options())
+                if base is not None and segments_all and time.monotonic() >= next_checkpoint:
+                    self._write_recording_checkpoint(base, self.session_controller.snapshot(segments_all))
+                    next_checkpoint = time.monotonic() + 5.0
                 if self.recorder.capture_error:
                     raise RuntimeError(self.recorder.capture_error)
             spool.close()
@@ -137,16 +143,21 @@ class RecordingMixin:
             if config["speaker"] and segments_all:
                 self._safe_ui(self._set_status, self.t("progress_diarizing"))
                 segments_all = self.diarizer.process(str(spool.path), segments_all, callback=logging.info, cancel_event=self.cancel_event)
-                self._safe_ui(self._replace_segments, segments_all)
+                self._safe_ui(self._apply_speaker_labels, segments_all)
             saved = self.save_result_bundle(
                 segments_all,
                 "Conversation" if config.get("conversation") else ("Conference" if self.preset == "conference" else "Dictation"),
-                base_override=self.active_recording_base,
+                base_override=base,
             )
             completed = True
-            self._safe_ui(self._finish_recording, saved, (self.engine.current_status or status).backend)
+            self._safe_ui(self._finish_recording, saved, (self.engine.current_status or status).backend, segments_all)
         except Exception as error:
             logging.exception("Live transcription failed")
+            if base is not None and segments_all:
+                try:
+                    self._write_recording_checkpoint(base, self.session_controller.snapshot(segments_all))
+                except OSError:
+                    logging.exception("Could not refresh the recording recovery files")
             self._safe_ui(self._fail_recording, error)
         finally:
             if spool is not None:
@@ -168,8 +179,15 @@ class RecordingMixin:
                 finally:
                     spool.close()
                 if completed and spool.path is not None and not config.get("keep_audio", True):
-                    spool.path.unlink(missing_ok=True)
+                    try:
+                        spool.path.unlink(missing_ok=True)
+                    except OSError:
+                        logging.warning("Could not remove the temporary recording WAV", exc_info=True)
             self.recording_spool = None
+
+    def _write_recording_checkpoint(self, base: Path, segments: list[dict[str, Any]]) -> None:
+        write_export(base.with_suffix(".json"), segments)
+        write_export(base.with_suffix(".txt"), segments, self.transcript_format_options())
 
     def _adapt_conversation_model(self, options):
         if getattr(self, "selected_device", "auto") == "cpu-virtual":
@@ -255,14 +273,22 @@ class RecordingMixin:
         self.stop_button.configure(state="disabled", text=self.t("processing"))
         self._set_status(self.t("processing"))
 
-    def _finish_recording(self, saved: Path | None, backend: str) -> None:
+    def _finish_recording(self, saved: Path | None, backend: str, worker_segments=None) -> None:
         self._hide_recording_initialization()
         # Completion runs after queued segment callbacks on the UI thread.
         # Commit the latest review overlays once more, so an edit made while
         # stopping cannot be replaced by the worker's earlier export snapshot.
+        self._commit_editor_changes()
+        save_failed = False
         if self.active_recording_base is not None and not self.private_mode:
             latest = self.session_controller.snapshot(self.transcript_data)
-            write_bundle(self.active_recording_base, latest, self.transcript_format_options())
+            if latest != worker_segments:
+                try:
+                    saved = write_bundle(self.active_recording_base, latest, self.transcript_format_options()) or saved
+                except OSError:
+                    logging.exception("Could not save edits made while stopping")
+                    saved = None
+                    save_failed = True
         self.active_recording_base = None
         self.record_button.configure(state="normal")
         self.pause_button.configure(state="disabled", text=self.t("pause"))
@@ -273,6 +299,9 @@ class RecordingMixin:
             border_width=0,
         )
         self._finish_job(saved, backend)
+        self._save_backup()
+        if save_failed:
+            self._set_status(self.t("recording_edits_pending"))
         self.after(250, self._start_microphone_monitor)
 
     def _fail_recording(self, error: Exception) -> None:

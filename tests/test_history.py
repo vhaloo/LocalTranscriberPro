@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 from src.history import HistoryStore, SessionRecord
 
@@ -38,3 +39,12 @@ def test_history_imports_exports_from_older_versions(tmp_path):
     assert store.index_existing(tmp_path) == 1
     assert store.index_existing(tmp_path) == 0
     assert store.list_sessions()[0].task == "legacy"
+
+
+def test_indexing_does_not_replace_a_completed_session(tmp_path):
+    store = HistoryStore(tmp_path / "history.sqlite3")
+    record = SessionRecord.create(title="Example", task="conference", text_path=tmp_path / "Example.txt",
+                                 json_path=tmp_path / "Example.json", model="large-v3", device="cpu", segments=SEGMENTS)
+    store.add(record, folder_log=False)
+    assert not store.add(replace(record, title="Legacy discovery", task="legacy"), folder_log=False, replace=False)
+    assert store.list_sessions() == [record]

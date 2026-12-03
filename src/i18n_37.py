@@ -1,6 +1,17 @@
 """Guided setup and plain-language desktop preferences."""
 
 MESSAGES = {
+    "batch_inspecting": ("Checking audio and video files…", "Vérification des fichiers audio et vidéo…"),
+    "history_loading": ("Loading sessions and checking for older exports…", "Chargement des sessions et recherche des anciens exports…"),
+    "history_more": ("Show older sessions", "Afficher les sessions plus anciennes"),
+    "history_unavailable": ("Could not open the session history.", "Impossible d’ouvrir l’historique des sessions."),
+    "transcript_more": ("More", "Plus"),
+    "transcript_more_tip": ("Edit recognition vocabulary or clear the current transcript.", "Modifiez le vocabulaire de reconnaissance ou effacez le texte courant."),
+    "transcript_find_tip": ("Find a word or phrase in the transcript (Ctrl+F).", "Recherchez un mot ou un passage dans le texte (Ctrl+F)."),
+    "transcript_empty": ("No transcript yet", "Aucune transcription pour le moment"),
+    "transcript_empty_help": ("Results appear here as the audio is processed.", "Les résultats s’affichent ici à mesure que l’audio est traité."),
+    "transcript_clear_confirm": ("Clear the text in this workspace? Saved exports are still available in History.", "Effacer le texte dans cet espace de travail ? Les exports enregistrés restent accessibles dans l’historique."),
+    "recording_edits_pending": ("Your text is still here. Export it to save the latest edits.", "Le texte est toujours affiché. Exportez-le pour enregistrer les dernières modifications."),
     "settings_save_unavailable": ("Preferences cannot currently be saved. Check free space and access to the settings folder; your current session remains available.", "Les préférences ne peuvent pas être sauvegardées actuellement. Vérifiez l’espace libre et l’accès au dossier des réglages ; la session reste utilisable."),
     "translation_save": ("Save translation settings", "Enregistrer les réglages de traduction"),
     "translation_save_help": ("Saves the model, context and glossary without downloading files or loading inference. Verify checks existing files; Prepare can download the required selected components.", "Enregistre le modèle, le contexte et le glossaire sans télécharger ni charger l’IA. Vérifier essaie les fichiers présents ; Préparer peut télécharger les composants sélectionnés nécessaires."),

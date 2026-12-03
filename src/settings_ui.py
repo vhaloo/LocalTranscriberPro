@@ -154,14 +154,14 @@ def build_recognition_settings(app):
     app.device_display_map = app._device_display_map()
     selected = next(label for label, code in app.device_display_map.items() if code == app.selected_device)
     app.device_combo = option(device, app, "device", "cpu_virtual_help", list(app.device_display_map), selected, app._device_changed)
+    check(device, app, "gpu_preload", "gpu_preload_help", app.gpu_preload_var, app._gpu_preload_changed)
     capture = SettingsSection(app.settings_body, app.t("settings_group_capture"), row=2)
     if not hasattr(app, "overlap_var"):
         app.overlap_var = ctk.BooleanVar(value=app.settings.get("overlap_separation", False))
-    for label, variable, help_key in (("speaker_detection", app.speaker_var, "tip_speakers"),
-                                      ("vad", app.vad_var, "tip_vad"), ("cleanup", app.cleanup_var, "tip_cleanup")):
-        control = check(capture, app, label, help_key, variable, app.persist_settings)
-        if label == "speaker_detection":
-            app.speaker_settings_switch = control
+    app.speaker_settings_switch = check(capture, app, "speaker_detection", "tip_speakers",
+                                        app.speaker_var, app._speaker_detection_changed)
+    check(capture, app, "vad", "tip_vad", app.vad_var, app.persist_settings)
+    check(capture, app, "cleanup", "tip_cleanup", app.cleanup_var, app.persist_settings)
     check(capture, app, "overlap_toggle", "tip_overlap", app.overlap_var, app._overlap_changed)
     tuning = SettingsSection(app.settings_body, app.t("settings_group_tuning"), row=3)
     app._advanced_setting_cards.append(tuning)

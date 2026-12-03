@@ -192,6 +192,32 @@ def main():
         proof["cases"].append("reading-view-restores-sidebar-and-controls")
         app.open_audience()
         pump()
+        turns = [{
+            "start": index * 4, "end": index * 4 + 3, "segment_id": str(index),
+            "source_text": f"Bonjour, voici le passage {index}.", "source_language": "fr",
+            "text": f"Hello, this is passage {index}.", "target_language": "en",
+        } for index in range(81)]
+        app.transcript_data = turns[:-1]
+        app.render_transcript()
+        pump()
+        widgets = (app.textbox, app.audience_window.box)
+        for view in widgets:
+            view._textbox.yview_moveto(0.25)
+        pump()
+        anchors = [view._textbox.index("@0,0") for view in widgets]
+        lines = [view._speech_lines for view in widgets]
+        widgets[0]._textbox.tag_add("sel", f"{anchors[0]} linestart", f"{anchors[0]} lineend")
+        app._replace_segments(turns)
+        pump()
+        for view, anchor, mapping in zip(widgets, anchors, lines, strict=True):
+            assert view._speech_lines is mapping
+            assert view._textbox.index("@0,0") == anchor
+            assert "passage 80" in view.get("1.0", "end")
+        assert widgets[0]._textbox.tag_ranges("sel")
+        turns[0] = dict(turns[0], text="A previous translation was corrected.")
+        app._replace_segments(turns)
+        assert "A previous translation was corrected." in app.textbox.get("1.0", "end")
+        proof["cases"].append("appending-turns-preserves-both-reading-positions-and-the-text-selection")
         original = json.dumps(app.transcript_data)
         app.toggle_language()
         pump(0.4)

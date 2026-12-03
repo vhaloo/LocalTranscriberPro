@@ -86,7 +86,7 @@ class WorkbenchMixin:
                     if not self.transcript_search.visible:
                         self.preview_host.grid_remove()
 
-    def _update_audience(self):
+    def _update_audience(self, *, append_from=None):
         window = getattr(self, "audience_window", None)
         if window is None or not window.winfo_exists():
             return
@@ -98,19 +98,33 @@ class WorkbenchMixin:
             window.picker.configure(values=list(languages))
             window.picker.set(next((label for label, code in languages.items() if code == selected), next(iter(languages))))
             selected = window.languages[window.picker.get()]
-        box.configure(state="normal", font=("Segoe UI", window.font_size))
-        box.delete("1.0", "end")
-        for tag, color in (("original", "#F5F7FB"), ("translated", "#5EE4B7")):
-            box._textbox.tag_configure(tag, foreground=color, spacing3=15)
-            box._textbox.tag_configure(tag + "_rtl", foreground=color, justify="right", spacing3=15)
-        window.speech_lines = box._speech_lines = {}
-        for code, text, tag in audience_lines(self.transcript_data, selected):
+        widget = box._textbox
+        append = (append_from is not None and getattr(window, "rendered_count", None) == append_from
+                  and getattr(window, "rendered_language", None) == selected)
+        follow_end = widget.yview()[1] >= 0.995
+        top = widget.index("@0,0") if not follow_end else None
+        box.configure(state="normal")
+        if not append:
+            box.configure(font=("Segoe UI", window.font_size))
+            box.delete("1.0", "end")
+            for tag, color in (("original", "#F5F7FB"), ("translated", "#5EE4B7")):
+                widget.tag_configure(tag, foreground=color, spacing3=15)
+                widget.tag_configure(tag + "_rtl", foreground=color, justify="right", spacing3=15)
+            window.speech_lines = box._speech_lines = {}
+        segments = self.transcript_data[append_from:] if append else self.transcript_data
+        fallback = self._default_speech_language()
+        for code, text, tag in audience_lines(segments, selected):
             shaped, rtl = display_line(text)
-            insert_speech_line(box, shaped, text, code or self._default_speech_language(), tag + ("_rtl" if rtl else ""))
+            insert_speech_line(box, shaped, text, code or fallback, tag + ("_rtl" if rtl else ""))
             box.insert("end", "\n")
+        window.rendered_count = len(self.transcript_data)
+        window.rendered_language = selected
         box.configure(state="disabled")
         self._click_speech_state(box)
-        box.see("end")
+        if follow_end:
+            box.see("end")
+        elif not append and top:
+            widget.yview(top)
 
     def _audience_languages(self):
         codes = {self.translation_target, self.conversation_partner, self.translation_third}
@@ -449,6 +463,7 @@ class WorkbenchMixin:
         active = ctk.BooleanVar(value=self.private_mode)
         def change():
             self.private_mode = bool(active.get())
+            self._workspace_refresh()
             self._set_status(self.t("private_active" if self.private_mode else "private_inactive"))
         toggle = ctk.CTkCheckBox(dialog, text=self.t("private_toggle"), variable=active, command=change)
         toggle.pack(pady=12)

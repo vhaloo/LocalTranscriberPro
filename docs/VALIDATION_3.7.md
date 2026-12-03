@@ -1,28 +1,16 @@
-# Validation 3.7.1
+# Validation 3.7.2
 
-The English gallery uses eight actual Windows captures with demonstration data. The low-memory catalogue shows a simulated 4 GB profile.
+The eight English screenshots show the actual desktop UI on an isolated Linux display, using sample conversations and hardware profiles. The low-memory model catalogue uses a simulated 4 GiB profile. Public paths are written with environment variables.
 
-The Windows source suite passed **307 tests**. The real Tk fixture checks reselecting a task, conditional translation controls, exact-code language selection, restoration of wizard modality, microphone review and retained preferences. The release check validates the eight gallery entries and all five download links. GitHub source checks cover Windows, macOS and Linux.
+## Workspace and long sessions
+
+- The workspace check exercises all five modes at 1320×990 and 1024×768. It also checks literal search, right-to-left text, reading view, and preservation of a conversation when changing the interface language.
+- The live check scrolls back in both the transcript and audience windows, selects text, appends a turn, and verifies that both windows retain their reading positions and the selection remains intact. A correction to an earlier turn still redraws that text.
+- In a controlled Windows Tk fixture, applying 32 new turns to an 800-turn conversation took 0.16 seconds, down from 1.86 seconds before this change. This measures updating the transcript widget with fixture data. Recognition and translation inference are outside that timing.
+- Recording checkpoints and editor recovery have separate files and writers. The tests cover unchanged recovery text, explicit corrections, local speaker labels, and confidential capture.
 
 ## Packages
 
-The application and installer inputs are frozen at `0686f16f38b06dff5e9518dd03b0d7cda2f85816`.
+The [3.7.2 release](https://github.com/vhaloo/LocalTranscriberPro/releases/tag/v3.7.2) lists the exact builds, checksums and verification reports. The desktop workflow builds both Windows variants, macOS Apple Silicon and Linux x86-64 from the same source. Native checks exercise each frozen runtime, install both Windows packages, and verify the mounted macOS image and extracted Linux packages before publication.
 
-| Build | Evidence | Runtime cases |
-|---|---|---:|
-| windows | [Run 42401553744](https://github.com/vhaloo/LocalTranscriberPro/actions/runs/42401553744) | 6/6 |
-| windows_cpu | [Run 42401563628](https://github.com/vhaloo/LocalTranscriberPro/actions/runs/42401563628) | 6/6 |
-| macos | [Run 42401574221](https://github.com/vhaloo/LocalTranscriberPro/actions/runs/42401574221) | 6/6 |
-| linux | [Run 42401587042](https://github.com/vhaloo/LocalTranscriberPro/actions/runs/42401587042) | 6/6 |
-
-Both Windows installers were installed and exercised in CI. The exact macOS DMG and Linux AppImage/archive passed their mounted or extracted runtime checks in [run 42405047589](https://github.com/vhaloo/LocalTranscriberPro/actions/runs/42405047589). **48 native checks** passed across build, installer and container checks. All five binary assets were verified by SHA-256 and the Ed25519 release manifest.
-
-## Installed Windows update
-
-The signed candidate installed once through the updater in the existing installation directory. The test used the release files through a local transport, with **63.0 seconds of real inactivity**, the installer wait for the previous process and the actual relaunch. The installed executable matches the one exercised by Windows CI. **7 runtime checks** passed on the installed copy, including offline automatic selection of Whisper large-v3 on CPU.
-
-The update preserved 84 existing sessions, 279 output files, settings, recovery and shortcuts. SQLite integrity, logical records and timestamps were compared after relaunch.
-
-The same signed installer also passed installation into the default per-user Windows folder, %LOCALAPPDATA%\Programs\Local Transcriber Pro. The executable hash, Windows registration and both shortcuts were verified at that destination.
-
-macOS and Linux remain experimental for physical installation, microphones and GPU/display use. [Previous 3.7.0 validation](https://github.com/vhaloo/LocalTranscriberPro/blob/v3.7.0/docs/VALIDATION_3.7.md)
+Physical macOS and Linux installations, microphone configurations and GPU/display combinations remain experimental. See the [platform guide](EXPERIMENTAL_DESKTOP_3.7.md) and the [previous release validation](https://github.com/vhaloo/LocalTranscriberPro/blob/v3.7.1/docs/VALIDATION_3.7.md).

@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+USER_HOME_PATH = re.compile(r"(?i)(?:[a-z]:[\\/]+Users[\\/]+|/(?:Users|home)/)[\w.-]+")
 
 
 def check(root=ROOT):
@@ -21,6 +22,9 @@ def check(root=ROOT):
         if not match or match[1] != version:
             errors.append(filename + ': inconsistent release version')
     readme = (root / 'README.md').read_text('utf-8')
+    for document in (root / "README.md", root / "CHANGELOG.md", *(root / "docs").rglob("*.md")):
+        if USER_HOME_PATH.search(document.read_text("utf-8")):
+            errors.append(f"{document.relative_to(root)}: use an environment variable for user home paths")
     if not readme.startswith('# Local Transcriber Pro ' + version + '\n'):
         errors.append('README.md: stale title')
     for suffix in ('Windows-x64-Setup.exe', 'Windows-x64-CPU-Setup.exe', 'macOS-arm64-experimental.dmg',

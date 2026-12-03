@@ -50,7 +50,7 @@ def test_upgrade_preserves_existing_manual_language_model_and_tuning(tmp_path, l
     path.write_text(json.dumps(before), "utf-8")
     store = SettingsStore(path)
     assert all(store.get(key) == value for key, value in before.items() if key != "schema_version")
-    assert store.get("schema_version") == 10 and not store.first_run
+    assert store.get("schema_version") == 11 and not store.first_run
     assert not store.get("guided_setup_done")
 
 

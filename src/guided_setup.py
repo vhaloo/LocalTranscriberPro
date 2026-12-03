@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from src.models import AUTO_FAST_MODEL_ID, AUTO_MODEL_ID, AUTO_MULTILINGUAL_MODEL_ID
-from src.settings import bounded_int
+from src.settings import SPEAKER_DEFAULTS, bounded_int, speaker_detection_for
 from src.translation_languages import LANGUAGE_BY_CODE
 
 PROFILES = {"best": AUTO_MODEL_ID, "fast": AUTO_FAST_MODEL_ID, "coverage": AUTO_MULTILINGUAL_MODEL_ID}
@@ -24,7 +24,7 @@ class SetupAnswers:
     microphone: str = "auto"
     font_size: int = 22
     keep_audio: bool = True
-    speakers: bool = False
+    speakers: bool | None = None
     click_speech: bool = False
     advanced: bool = False
     chunk_seconds: int = 30
@@ -43,7 +43,7 @@ class SetupAnswers:
                    target=settings.get("translation_target", "fr"),
                    partner=settings.get("conversation_partner", "auto"), third=settings.get("translation_third", "none"),
                    microphone=settings.get("microphone", "auto"), font_size=settings.get("conversation_font_size", 22),
-                   keep_audio=settings.get("keep_recording_audio", True), speakers=settings.get("speaker_detection", False),
+                   keep_audio=settings.get("keep_recording_audio", True), speakers=speaker_detection_for(settings, task),
                    click_speech=settings.get("speech_click_live" if task == "universal" else "speech_click", task == "universal"),
                    advanced=settings.get("ui_mode", "simple") == "advanced",
                    chunk_seconds=settings.get("chunk_seconds", 30), effort=settings.get("beam_size", 8))
@@ -72,7 +72,8 @@ def setup_plan(answers: SetupAnswers) -> dict:
         "translation_third": answers.third, "microphone": answers.microphone,
         "conversation_font_size": bounded_int(answers.font_size, 22, 14, 48),
         "keep_recording_audio": bool(answers.keep_audio),
-        "speaker_detection": bool(answers.speakers) if answers.preset != "universal" else False,
+        "speaker_detection": (SPEAKER_DEFAULTS.get(answers.preset, False) if answers.speakers is None
+                              else bool(answers.speakers) and answers.preset in SPEAKER_DEFAULTS),
         "speech_click_live" if answers.preset == "universal" else "speech_click": bool(answers.click_speech),
         "guided_setup_done": True,
         "chunk_seconds": bounded_int(answers.chunk_seconds, 30, 5, 60),

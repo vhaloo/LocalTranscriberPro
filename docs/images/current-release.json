@@ -1,39 +1,39 @@
 {
-  "version": "3.7.1",
+  "version": "3.7.2",
   "ui_language": "en",
   "images": [
     {
-      "file": "local-transcriber-pro-3.7.1-universal.jpg",
-      "sha256": "e2d8213163f123095295c627e8fbf6f9487f526489358fd78bfebf44b3c6b7b1"
+      "file": "local-transcriber-pro-3.7.2-files.jpg",
+      "sha256": "04b73991341b820fe88ace20dd2f7c98e8e392f8a7ce33cffc2dd2e4675a503e"
     },
     {
-      "file": "local-transcriber-pro-3.7.1-wizard.jpg",
-      "sha256": "83b0b96ce4a8db3ad404a016de74d3bd627ec5c17a59fe6d17e36d36b67230ac"
+      "file": "local-transcriber-pro-3.7.2-universal.jpg",
+      "sha256": "f1371b5fc201ddf05e889299e4ef58eafc71442971fb1f9b445823c72489d5e0"
     },
     {
-      "file": "local-transcriber-pro-3.7.1-setup-review.jpg",
-      "sha256": "2959996468cce7b931f6c8ca1e3cc1b709c6253a8fc91ae53e0cecf6aadadfb4"
+      "file": "local-transcriber-pro-3.7.2-settings.jpg",
+      "sha256": "c8d13eb0d792ff5a8efa6b12db59eb7c739626ecfaf4439605297c8d3714a18c"
     },
     {
-      "file": "local-transcriber-pro-3.7.1-settings.jpg",
-      "sha256": "b5954d6b681cf4670225c5235303d7b2c49a82c688aaf4be6d1e154019b1ef16"
+      "file": "local-transcriber-pro-3.7.2-audience.jpg",
+      "sha256": "3bb9a8e57d53b4c33c5cfb6786116e042833ce8db40764e60411e1996b080c20"
     },
     {
-      "file": "local-transcriber-pro-3.7.1-files.jpg",
-      "sha256": "f1f1736c00b8d5a56984266f111546519e2653e931081e5fbce76a3e1c34c49d"
+      "file": "local-transcriber-pro-3.7.2-wizard.jpg",
+      "sha256": "c00fcab2cccfb2b23382bd624e1b23e743b6cdfdd3e8afe70048abde44cc97ac"
     },
     {
-      "file": "local-transcriber-pro-3.7.1-models.jpg",
-      "sha256": "5ddad4f1e2ca6c2599dbfa094b0b62d4c16f66f8b85b2c11c95079e946bd04ac"
+      "file": "local-transcriber-pro-3.7.2-setup-review.jpg",
+      "sha256": "e004f398b565d810be51a36e3eeab94d69d2d1c8d93bf796ed0df44437861b27"
     },
     {
-      "file": "local-transcriber-pro-3.7.1-memory.jpg",
-      "sha256": "ed072fc0c97f07f48b5185e50c1acf7fd59e65c9e95e26e725222cfa3e463b6c"
+      "file": "local-transcriber-pro-3.7.2-models.jpg",
+      "sha256": "119347fd5dc95d5a8c4a384427072b2a15fbe91df15b1378674f44359d12c7c4"
     },
     {
-      "file": "local-transcriber-pro-3.7.1-audience.jpg",
-      "sha256": "47ea0401445dccd0210638217b439b343ebd2fd6310e9a7c2553c360ffb2b495"
+      "file": "local-transcriber-pro-3.7.2-memory.jpg",
+      "sha256": "c97c1b625065e4e45f3ac35ca536ac746f0c36a1d8435dd0f751d85bccd89cd9"
     }
   ],
-  "demonstration": "Actual Windows interface in English with illustrative conversations and hardware profiles. The memory catalogue simulates 4 GB of physical RAM."
+  "demonstration": "Actual desktop interface on an isolated Linux display with sample transcripts and simulated hardware."
 }

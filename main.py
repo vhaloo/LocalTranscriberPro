@@ -81,7 +81,7 @@ def run_packaged_smoke_test(args: argparse.Namespace) -> int:
             progress.append,
         )
         if args.diarize:
-            result["segments"] = Diarizer().process(source, result.get("segments", []))
+            result["segments"] = Diarizer().process(source, result.get("segments", []), allow_download=not args.offline)
         payload = {
             "success": not bool(result.get("text", "").strip()) if args.expect_silence else bool(result.get("text", "").strip()),
             "hardware": hardware.as_dict(),

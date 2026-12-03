@@ -20,8 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((inputs.platform == 'windows' || inputs.platform == 'windows-cpu') && '["windows-latest"]' || inputs.platform == 'macos' && '["macos-15"]' || inputs.platform == 'linux' && '["ubuntu-24.04"]' || '["windows-latest","macos-15","ubuntu-24.04"]') }}
-    runs-on: ${{ matrix.os }}
+        target: ${{ fromJSON((!inputs.platform || inputs.platform == 'all') && '["windows","windows-cpu","macos","linux"]' || format('["{0}"]', inputs.platform)) }}
+    runs-on: ${{ matrix.target == 'macos' && 'macos-15' || matrix.target == 'linux' && 'ubuntu-24.04' || 'windows-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,13 +37,13 @@ jobs:
       - name: Install build tools
         run: python -m pip install -r requirements-dev.txt
       - name: Install diarization pack (Windows CUDA runtime)
-        if: runner.os == 'Windows' && inputs.platform != 'windows-cpu'
+        if: matrix.target == 'windows'
         shell: pwsh
         run: |
           python -m pip install torch==2.11.0+cu128 torchaudio==2.11.0+cu128 --index-url https://download.pytorch.org/whl/cu128
           python -m pip install -r requirements-diarization.txt openai-whisper==20250625
       - name: Install lighter Windows CPU runtime
-        if: runner.os == 'Windows' && inputs.platform == 'windows-cpu'
+        if: matrix.target == 'windows-cpu'
         shell: pwsh
         run: |
           python -m pip install torch==2.11.0+cpu torchaudio==2.11.0+cpu --index-url https://download.pytorch.org/whl/cpu
@@ -167,7 +167,7 @@ jobs:
               assert 0 < path.stat().st_size < 2 * 1024 ** 3, f"GitHub release asset must be under 2 GiB: {path}"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ runner.os == 'Windows' && (inputs.platform == 'windows-cpu' && 'windows-cpu-x64' || 'windows-x64') || runner.os == 'macOS' && 'macos' || 'linux-x64' }}-package
+          name: ${{ matrix.target == 'macos' && 'macos' || format('{0}-x64', matrix.target) }}-package
           path: |
             artifacts/*-Setup.exe
             artifacts/*.dmg
@@ -178,14 +178,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.os }}-native-diagnostics
+          name: ${{ matrix.target }}-native-diagnostics
           path: artifacts/packaged-smoke/report-*.json
           if-no-files-found: ignore
       - name: Keep actual Windows installation evidence
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: windows-installation-evidence
+          name: ${{ matrix.target }}-installation-evidence
           path: |
             artifacts/installer-probe/preflight.log
             artifacts/installer-low-memory/preflight.log
@@ -194,7 +194,7 @@ jobs:
           if-no-files-found: ignore
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v2.') || startsWith(github.ref, 'refs/tags/v3.')
+    if: (startsWith(github.ref, 'refs/tags/v2.') || startsWith(github.ref, 'refs/tags/v3.')) && (github.event_name == 'push' || inputs.platform == 'all')
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -205,8 +205,13 @@ jobs:
           merge-multiple: true
       - name: Create checksums
         working-directory: release-assets
-        run: sha256sum * > SHA256SUMS.txt
-      - name: Publish GitHub release
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for suffix in Windows-x64-Setup.exe Windows-x64-CPU-Setup.exe macOS-arm64-experimental.dmg Linux-x86_64-experimental.AppImage Linux-x86_64-experimental.tar.gz; do
+            test -s "LocalTranscriberPro-${version}-${suffix}"
+          done
+          sha256sum LocalTranscriberPro-* > SHA256SUMS.txt
+      - name: Stage GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

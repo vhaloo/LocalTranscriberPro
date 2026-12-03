@@ -96,24 +96,26 @@ class HistoryStore:
                 "CREATE INDEX IF NOT EXISTS sessions_created_at ON sessions(created_at DESC)"
             )
 
-    def add(self, record: SessionRecord, folder_log: bool = True) -> None:
+    def add(self, record: SessionRecord, folder_log: bool = True, *, replace: bool = True) -> bool:
         values = asdict(record)
         with self._connect() as connection:
-            connection.execute(
-                """
-                INSERT OR REPLACE INTO sessions
+            action = "REPLACE" if replace else "IGNORE"
+            written = connection.execute(
+                f"""
+                INSERT OR {action} INTO sessions
                 (session_id, created_at, title, task, text_path, json_path, model, device,
                  duration_seconds, segment_count, word_count, preview)
                 VALUES (:session_id, :created_at, :title, :task, :text_path, :json_path,
                         :model, :device, :duration_seconds, :segment_count, :word_count, :preview)
                 """,
                 values,
-            )
-        if folder_log:
+            ).rowcount > 0
+        if folder_log and written:
             log_path = Path(record.text_path).parent / "LocalTranscriberPro-history.jsonl"
             log_path.parent.mkdir(parents=True, exist_ok=True)
             with log_path.open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(values, ensure_ascii=False) + "\n")
+        return written
 
     def list_sessions(self, limit: int = 250) -> list[SessionRecord]:
         with self._connect() as connection:
@@ -127,16 +129,20 @@ class HistoryStore:
         if not output_folder.exists():
             return 0
         with self._connect() as connection:
-            indexed = connection.execute("SELECT text_path, task FROM sessions").fetchall()
+            indexed = connection.execute("SELECT text_path, task, created_at FROM sessions").fetchall()
             known = {row[0] for row in indexed}
-            for text_value, task in indexed:
+            for text_value, task, existing_at in indexed:
                 text_path = Path(text_value)
-                if task == "legacy" and text_path.exists():
-                    created = datetime.fromtimestamp(
-                        text_path.stat().st_mtime, tz=datetime.now().astimezone().tzinfo
-                    ).isoformat(timespec="seconds")
+                if task != "legacy" or text_path.parent != output_folder:
+                    continue
+                try:
+                    modified = text_path.stat().st_mtime
+                except OSError:
+                    continue
+                created = datetime.fromtimestamp(modified, tz=datetime.now().astimezone().tzinfo).isoformat(timespec="seconds")
+                if created != existing_at:
                     connection.execute(
-                        "UPDATE sessions SET created_at = ? WHERE text_path = ?",
+                        "UPDATE sessions SET created_at = ? WHERE text_path = ? AND task = 'legacy'",
                         (created, text_value),
                     )
         added = 0
@@ -163,8 +169,7 @@ class HistoryStore:
                 device="",
                 segments=segments,
             )
-            self.add(record, folder_log=False)
-            added += 1
+            added += self.add(record, folder_log=False, replace=False)
         return added
 
     @staticmethod

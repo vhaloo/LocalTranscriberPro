@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.7.2
+
+- Use one clear starting action per workspace. The transcript toolbar keeps Find, Copy and Export beside a More menu for vocabulary and clearing.
+- Append new lines in live translation and the audience display while preserving the position of readers who have scrolled back. Apply the same approach to line-based transcripts.
+- Keep file discovery and history indexing off the UI thread. Show older history in pages, and save recovery text only after changes.
+- Keep one writer for live recording checkpoints. Preserve text edits during speaker labeling and avoid writing the same final exports twice.
+- Preload the cached recognizer on eligible NVIDIA GPUs. Identify speakers by default in conferences, files and video links, with separate preferences for each workspace.
+
 ## 3.7.1 — 2026-11-07
 
 - Keep current tuning when a selected workspace or profile is clicked again.

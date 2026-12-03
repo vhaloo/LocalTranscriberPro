@@ -1,7 +1,12 @@
+"""Local speaker labels for completed transcripts."""
+
+from __future__ import annotations
+
 import importlib.util
 import logging
-import os
-import re
+import math
+from collections import defaultdict
+from pathlib import Path
 
 import numpy as np
 from platformdirs import user_cache_dir
@@ -9,157 +14,192 @@ from platformdirs import user_cache_dir
 from src.jobs import JobCancelled, check_cancelled
 from src.media import SAMPLE_RATE, iter_audio_chunks
 
-# SpeechBrain inspects every loaded module on import. Importing it before
-# Transformers can leave PyTorch's lazy distributed modules half-initialized.
-# Keep optional speaker identification entirely lazy and separate from ASR.
 HAS_DEPS = all(importlib.util.find_spec(name) is not None for name in ("torch", "torchaudio", "sklearn", "speechbrain"))
+MODEL = "speechbrain/spkrec-ecapa-voxceleb"
+MIN_CROP = int(0.8 * SAMPLE_RATE)
+ANCHOR_CROP = int(1.8 * SAMPLE_RATE)
+MAX_CROP = 4 * SAMPLE_RATE
+MAX_ANCHORS = 1000
 
 
 class Diarizer:
     def __init__(self):
         self.classifier = None
         self.enabled = HAS_DEPS
-        self.logger = print
-        self.target_fs = 16000  # ECAPA-TDNN expects 16kHz
         self.last_warning = ""
 
-    def log(self, msg):
-        if self.logger:
-            self.logger(f"[Diarizer] {msg}")
-
-    def load_model(self):
-        global torch, T, AgglomerativeClustering, EncoderClassifier, LocalStrategy
-        if not self.enabled:
-            self.log(f"Not enabled. Missing: {globals().get('MISSING_ERR', 'Unknown')}")
-            return False
-        if self.classifier:
+    def load_model(self, *, allow_download=True):
+        if self.classifier is not None:
             return True
-
+        if not self.enabled:
+            return False
         try:
-            import torch
-            import torchaudio.transforms as T
-            from sklearn.cluster import AgglomerativeClustering
+            # Keeping SpeechBrain lazy avoids early imports of torch distributed.
             from speechbrain.inference.speaker import EncoderClassifier
-            from speechbrain.utils.fetching import LocalStrategy
+            from speechbrain.utils.fetching import FetchConfig, LocalStrategy
 
-            self.log("Loading Speaker Recognition Model (SpeechBrain)...")
-            save_path = os.path.join(user_cache_dir("LocalTranscriberPro", "Vhaloo"), "speechbrain")
-
-            # Force CPU to be safe and avoid VRAM conflicts
+            cache = Path(user_cache_dir("LocalTranscriberPro", "Vhaloo")) / "speechbrain"
             self.classifier = EncoderClassifier.from_hparams(
-                source="speechbrain/spkrec-ecapa-voxceleb",
-                savedir=save_path,
-                run_opts={"device": "cpu"},
+                source=MODEL, savedir=str(cache), run_opts={"device": "cpu"},
                 local_strategy=LocalStrategy.COPY,
+                fetch_config=FetchConfig(allow_network=allow_download),
             )
-            self.log("Model loaded successfully.")
             return True
-        except Exception as e:
-            logging.exception("Speaker identification could not initialize")
-            self.log(f"Model load failed: {e}")
-            self.enabled = False
+        except Exception:
+            logging.exception("Speaker model unavailable")
             return False
 
-    def process(self, audio_path, segments, num_speakers=None, callback=None, cancel_event=None):
-        """
-        Assigns speaker labels to segments.
-        Returns segment copies with stable speaker metadata. Audio is decoded
-        in bounded windows rather than accumulated for a long conference.
-        """
-        if callback:
-            self.logger = callback
-        self.last_warning = ""
-        if not self.enabled:
-            return segments
-        if not self.load_model():
-            return segments
-        segments = [dict(item) for item in segments]
+    def _embedding(self, audio):
+        import torch
 
-        self.log(f"Analyzing audio: {os.path.basename(audio_path)}")
+        with torch.inference_mode():
+            vector = self.classifier.encode_batch(torch.from_numpy(audio.copy()).unsqueeze(0)).reshape(-1).numpy()
+        norm = float(np.linalg.norm(vector))
+        return vector / norm if np.isfinite(norm) and norm > 0 else None
 
-        try:
-            grouped = {}
-            ordered = sorted(enumerate(segments), key=lambda entry: float(entry[1]["start"]))
-            cursor = 0
-            self.log(f"Extracting voice fingerprints from {len(segments)} segments...")
-            for offset, audio in iter_audio_chunks(str(audio_path)):
-                check_cancelled(cancel_event)
-                limit = offset + len(audio) / SAMPLE_RATE
-                while cursor < len(ordered) and float(ordered[cursor][1]["end"]) <= offset:
-                    cursor += 1
-                for index, segment in ordered[cursor:]:
-                    start, end = float(segment["start"]), float(segment["end"])
-                    if start >= limit:
-                        break
-                    left = max(0, int((start - offset) * SAMPLE_RATE))
-                    right = min(len(audio), int((end - offset) * SAMPLE_RATE))
-                    if right - left < SAMPLE_RATE:
-                        continue
-                    check_cancelled(cancel_event)
-                    # Eight seconds are sufficient for a voice fingerprint.
-                    sub = torch.from_numpy(audio[left:min(right, left + 8 * SAMPLE_RATE)].copy()).unsqueeze(0)
-                    with torch.no_grad():
-                        embedding = self.classifier.encode_batch(sub).squeeze().numpy()
-                    grouped.setdefault(index, []).append(embedding)
-            valid_indices = sorted(grouped)
-            embeddings = [np.mean(grouped[index], axis=0) for index in valid_indices]
-
-            if not embeddings:
-                self.log("No valid audio segments found (too short or silent).")
-                return segments
-
-            # 5. Clustering (Speaker Identification)
-            self.log(f"Grouping {len(embeddings)} segments into speakers...")
-            X = np.array(embeddings)
-
-            if len(embeddings) == 1:
-                labels = np.array([0])
+    def _extract(self, source, segments, cancel_event):
+        crops = []
+        for index, segment in enumerate(segments):
+            if segment.get("speaker"):
+                continue
+            start, end = float(segment["start"]), float(segment["end"])
+            if not (math.isfinite(start) and math.isfinite(end) and end > max(0.0, start)):
+                continue
+            left, right = round(max(start, 0.0) * SAMPLE_RATE), round(end * SAMPLE_RATE)
+            span = right - left
+            if span < MIN_CROP:
+                continue
+            width = min(MAX_CROP, span)
+            if span >= 2 * MAX_CROP:
+                edge = min(SAMPLE_RATE // 4, (span - 2 * MAX_CROP) // 2)
+                crops.extend(((left + edge + width, left + edge, index), (right - edge, right - edge - width, index)))
             else:
-                # Parameters
-                thresh = 0.5  # Cosine distance threshold (lower = stricter)
-                n_clusters = None
-                if num_speakers:
-                    n_clusters = max(1, min(int(num_speakers), len(embeddings)))
-                    thresh = None
+                begin = left + (span - width) // 2
+                crops.append((begin + width, begin, index))
+        crops.sort()
 
-                # Agglomerative clustering works without knowing K in advance.
-                clusterer = AgglomerativeClustering(
-                    n_clusters=n_clusters, metric="cosine", linkage="average", distance_threshold=thresh
-                )
-                labels = clusterer.fit_predict(X)
+        samples = []
+        cursor = 0
+        tail = np.empty(0, dtype=np.float32)
+        end = 0
 
-            if not num_speakers and len(set(labels)) > 20:
-                # Very short/noisy segments can fragment into hundreds of
-                # clusters. These are not evidence of hundreds of people.
-                self.last_warning = "diarization_uncertain"
-                self.log("Speaker grouping is unreliable; retaining text without inferred person labels.")
-                for item in segments:
-                    item.pop("speaker", None)
-                    item["speaker_warning"] = self.last_warning
-                return segments
+        def collect(last=False):
+            nonlocal cursor
+            while cursor < len(crops) and (last or crops[cursor][0] <= end):
+                check_cancelled(cancel_event)
+                right, left, index = crops[cursor]
+                cursor += 1
+                window = audio[max(0, left - origin):max(0, right - origin)]
+                if len(window) < MIN_CROP or not np.isfinite(window).all():
+                    continue
+                # Near-silence is not evidence of an additional person.
+                if float(np.mean(window ** 2)) < 0.0015 ** 2:
+                    continue
+                vector = self._embedding(window)
+                if vector is not None:
+                    samples.append((index, len(window), vector))
 
-            # 6. Apply Labels
-            unique_speakers = set(labels)
-            self.log(f"Detected {len(unique_speakers)} distinct speakers.")
+        for offset, chunk in iter_audio_chunks(source):
+            check_cancelled(cancel_event)
+            offset = round(offset * SAMPLE_RATE)
+            if offset != end:
+                tail = tail[:0]
+            origin = offset - len(tail)
+            audio = np.concatenate((tail, chunk)) if len(tail) else chunk
+            end = offset + len(chunk)
+            collect()
+            if cursor == len(crops):
+                return samples
+            tail = audio[-MAX_CROP:]
+        if end:
+            collect(last=True)
+        return samples
 
-            # Map back to original segments
-            stable_labels = {}
-            for idx, label in zip(valid_indices, labels, strict=True):
-                stable_labels.setdefault(int(label), len(stable_labels) + 1)
-                spk_label = f"Speaker {stable_labels[int(label)]}"
-                segments[idx]["speaker"] = spk_label
+    @staticmethod
+    def _group(samples, num_speakers, cancel_event):
+        from sklearn.cluster import AgglomerativeClustering
 
-                # Visual Tag in Text
-                # Only prepend if not already there (idempotency)
-                segments[idx]["text"] = re.sub(r"^\[Speaker \d+\]\s*", "", segments[idx]["text"])
+        if not samples:
+            return {}
+        anchors = [sample for sample in samples if sample[1] >= ANCHOR_CROP]
+        if not anchors:
+            return {}
+        if len(anchors) > MAX_ANCHORS:
+            anchors = [anchors[i] for i in np.linspace(0, len(anchors) - 1, MAX_ANCHORS, dtype=int)]
+        if len(anchors) == 1:
+            labels = [0]
+        else:
+            count = max(1, min(int(num_speakers), len(anchors))) if num_speakers else None
+            labels = AgglomerativeClustering(
+                n_clusters=count, metric="cosine", linkage="average",
+                distance_threshold=None if count else 0.60,
+            ).fit_predict(np.stack([sample[2] for sample in anchors]))
+        check_cancelled(cancel_event)
 
-            return segments
+        groups = defaultdict(list)
+        for label, sample in zip(labels, anchors, strict=True):
+            groups[int(label)].append(sample)
+        centroids = {}
+        for label, members in groups.items():
+            turns = len({index for index, _, _ in members})
+            # Repeat evidence admits a voice in a long session. A clearly
+            # voiced single turn can still establish a speaker in a short clip.
+            if not (num_speakers or turns >= 2 or len(groups) == 1
+                    or (len(anchors) <= 12 and max(length for _, length, _ in members) >= 2.5 * SAMPLE_RATE)):
+                continue
+            mean = np.mean([vector for _, _, vector in members], axis=0)
+            norm = np.linalg.norm(mean)
+            if norm > 0:
+                centroids[label] = mean / norm
+        if not centroids:
+            return {}
 
+        names = list(centroids)
+        reference = np.stack(list(centroids.values()))
+        votes = defaultdict(set)
+        for index, length, vector in samples:
+            check_cancelled(cancel_event)
+            scores = reference @ vector
+            best = int(np.argmax(scores))
+            score = float(scores[best])
+            runner_up = float(np.max(np.delete(scores, best))) if len(scores) > 1 else -1.0
+            cutoff = 0.53 if length < ANCHOR_CROP else 0.46
+            if score >= cutoff and score - runner_up >= 0.10:
+                votes[index].add(names[best])
+        return {index: next(iter(labels)) for index, labels in votes.items() if len(labels) == 1}
+
+    def process(self, audio_path, segments, num_speakers=None, callback=None, cancel_event=None, *, allow_download=True):
+        """Add speaker metadata while preserving transcript text and existing labels."""
+        result = [dict(item) for item in segments]
+        self.last_warning = ""
+        pending = [item for item in result if not item.get("speaker")]
+        if not pending:
+            return result
+        check_cancelled(cancel_event)
+        if not self.load_model(allow_download=allow_download):
+            check_cancelled(cancel_event)
+            self.last_warning = "diarization_unavailable"
+            return result
+        try:
+            samples = self._extract(str(audio_path), result, cancel_event)
+            assignments = self._group(samples, num_speakers, cancel_event)
         except JobCancelled:
             raise
-        except Exception as e:
-            self.log(f"Critical Failure in Diarizer: {e}")
-            import traceback
-
-            traceback.print_exc()
-            return segments
+        except Exception:
+            logging.exception("Speaker grouping failed")
+            self.last_warning = "diarization_unavailable"
+            return result
+        labels = {}
+        for index in sorted(assignments, key=lambda index: float(result[index]["start"])):
+            cluster = assignments[index]
+            labels.setdefault(cluster, len(labels) + 1)
+            result[index]["speaker"] = f"Speaker {labels[cluster]}"
+            result[index].pop("speaker_warning", None)
+        if len(assignments) < len(pending):
+            self.last_warning = "diarization_partial" if assignments else "diarization_uncertain"
+            for item in pending:
+                if not item.get("speaker"):
+                    item["speaker_warning"] = self.last_warning
+        if callback:
+            callback(f"Speaker grouping: {len(assignments)}/{len(pending)} passages labeled, {len(labels)} voices")
+        return result

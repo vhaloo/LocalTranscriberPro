@@ -1,5 +1,6 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import numpy as np
 import pytest
@@ -8,7 +9,8 @@ import soundfile as sf
 from src.editing import apply_text_edits
 from src.estimator import TimeEstimator
 from src.exports import write_bundle
-from src.media import RecordingSpool, iter_audio_chunks
+from src.jobs import JobCancelled
+from src.media import RecordingSpool, collect_media_paths, iter_audio_chunks
 from src.segments import shift_segments, validate_segments
 from src.settings import SettingsStore
 from src.transcript_format import TranscriptFormat, format_transcript
@@ -18,17 +20,36 @@ SEGMENTS = [{"start": 0., "end": 2., "text": "Bonjour Marie."},
             {"start": 2., "end": 4., "text": "Le lac est bleu."}]
 
 
+def test_batch_file_discovery_keeps_unique_media_and_can_cancel(tmp_path):
+    audio = tmp_path / "example.WAV"
+    audio.touch()
+    (tmp_path / "ignore.txt").touch()
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    video = nested / "example.mp4"
+    video.touch()
+    event = Event()
+
+    paths = [str(tmp_path), str(audio)]
+    assert collect_media_paths(paths, {".wav", ".mp4"}, event, include_folders=True) == [
+        str(audio.resolve()), str(video.resolve())
+    ]
+    event.set()
+    with pytest.raises(JobCancelled):
+        collect_media_paths(paths, {".wav", ".mp4"}, event, include_folders=True)
+
+
 @pytest.mark.parametrize("layout", ["blocks", "lines"])
 def test_editor_correction_reaches_every_export_without_changing_timing(tmp_path, layout):
     options = TranscriptFormat(mode=layout)
     before = format_transcript(SEGMENTS, options)
-    after = before.replace("Marie", "Valentin")
+    after = before.replace("Marie", "Camille")
     edited = apply_text_edits(SEGMENTS, before, after)
     base = tmp_path / "edited"
     write_bundle(base, edited, options)
     for suffix in (".txt", ".srt", ".vtt", ".json", ".csv"):
         content = base.with_suffix(suffix).read_text(encoding="utf-8-sig")
-        assert "Valentin" in content
+        assert "Camille" in content
         assert "Marie" not in content
     assert edited[0]["end"] == 2
     assert edited[1]["text"] == SEGMENTS[1]["text"]

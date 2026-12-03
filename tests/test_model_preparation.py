@@ -36,6 +36,49 @@ def test_quality_does_not_choose_a_cached_tiny_instead_of_downloadable_large():
     assert profile.resolve_model(AUTO_MODEL_ID, cached_model_ids={"tiny"}) == "large-v3"
 
 
+@pytest.mark.parametrize(("vram", "free", "ram", "device", "cached", "expected"), [
+    (12, 7.3, 64, "auto", {"large-v3"}, True),
+    (8, 8, 32, "auto", {"large-v3"}, False),
+    (12, 6.9, 64, "auto", {"large-v3"}, False),
+    (12, None, 64, "auto", {"large-v3"}, False),
+    (12, 8, 8, "auto", {"large-v3"}, False),
+    (12, 8, 64, "cpu", {"large-v3"}, False),
+    (12, 8, 64, "auto", {"tiny"}, False),
+])
+def test_startup_preload_admission(vram, free, ram, device, cached, expected):
+    profile = hardware(ram_gb=ram, available_ram_gb=8, nvidia_detected=True,
+                       ctranslate_cuda=True, gpu_vram_gb=vram, gpu_vram_free_gb=free)
+    choice = profile.cuda_preload_selection(AUTO_MODEL_ID, device, cached)
+    assert (choice is not None) == expected
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_startup_preload_uses_only_cached_cuda_and_jobs_reuse_it(tmp_path, monkeypatch, fail):
+    calls = []
+
+    def load(model, **values):
+        calls.append((model, values["device"], values["local_files_only"]))
+        if fail:
+            raise RuntimeError("Native runtime failed")
+        return object()
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=load))
+    monkeypatch.setattr("src.transcriber.user_cache_dir", lambda *_: str(tmp_path))
+    monkeypatch.setattr("src.transcriber.local_whisper_path", lambda *_: tmp_path)
+    profile = hardware(ram_gb=64, available_ram_gb=20, nvidia_detected=True, ctranslate_cuda=True,
+                       gpu_vram_gb=12, gpu_vram_free_gb=8)
+    engine = TranscriberEngine(profile)
+    if fail:
+        with pytest.raises(RuntimeError, match="Native runtime failed"):
+            engine.preload_cuda(AUTO_MODEL_ID, "auto", TranscriptionOptions())
+        assert engine.model is None
+    else:
+        status = engine.preload_cuda(AUTO_MODEL_ID, "auto", TranscriptionOptions())
+        assert status.device == "cuda" and status.model_id == "large-v3"
+        assert engine.load_model(AUTO_MODEL_ID) is status
+    assert calls == [(str(tmp_path), "cuda", True)]
+
+
 def test_paging_keeps_disk_runtime_and_forced_gpu_checks():
     profile = hardware(disk_free_gb=0)
     assert not profile.selection_compatibility(AUTO_MODEL_ID).supported
@@ -163,6 +206,7 @@ def test_navigation_neither_loads_models_nor_starts_downloads():
                                load_model=lambda *_: pytest.fail("Navigation started a model download")),
         selected_model_id=AUTO_MODEL_ID, selected_device="auto", selected_language="auto",
         prepare_model_button=control, cancel_button=control, record_button=control,
+        job_config=lambda: {}, _model_is_armed=lambda _: False, _schedule_gpu_preload=lambda: None,
         _update_model_indicators=lambda: None, _set_status=lambda value: states.append(value), t=Translator("fr"),
     )
     for model in (AUTO_MODEL_ID, "auto-fast", "small", "tiny", AUTO_MODEL_ID):

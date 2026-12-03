@@ -16,6 +16,14 @@ from src.models import AUTO_FAST_MODEL_ID, AUTO_MODEL_ID, AUTO_MULTILINGUAL_MODE
 from src.translation_languages import LANGUAGE_BY_CODE
 from src.utils import atomic_write_text
 
+SPEAKER_DEFAULTS = {"files": True, "link": True, "conference": True, "dictation": False}
+
+
+def speaker_detection_for(settings, preset: str) -> bool:
+    if preset not in SPEAKER_DEFAULTS:
+        return False
+    return settings.get("speaker_detection_by_preset", {}).get(preset, SPEAKER_DEFAULTS[preset])
+
 
 def default_output_folder() -> Path:
     return Path(user_documents_dir()) / "Transcriptions"
@@ -46,7 +54,7 @@ def bounded_int(value: Any, default: int, minimum: int, maximum: int) -> int:
 
 
 DEFAULTS: dict[str, Any] = {
-    "schema_version": 10,
+    "schema_version": 11,
     "ui_language": "auto",
     "ui_mode": "simple",
     "simple_quality": "best",
@@ -65,6 +73,8 @@ DEFAULTS: dict[str, Any] = {
     "speech_click_live": True,
     "overlap_separation": False,
     "speaker_detection": False,
+    "speaker_detection_by_preset": {},
+    "gpu_preload": True,
     "vad": True,
     "cleanup": True,
     "open_result": False,
@@ -106,7 +116,8 @@ class SettingsStore:
             loaded = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
                 self.data.update(loaded)
-                if (bounded_int(loaded.get("schema_version"), 0, 0, 100) < 8
+                schema = bounded_int(loaded.get("schema_version"), 0, 0, 100)
+                if (schema < 8
                         and loaded.get("preset") == "universal"
                         and loaded.get("model") == AUTO_MULTILINGUAL_MODEL_ID):
                     self.data["model"] = AUTO_MODEL_ID
@@ -133,6 +144,17 @@ class SettingsStore:
                 for key, default in DEFAULTS.items():
                     if isinstance(default, bool) and not isinstance(self.data.get(key), bool):
                         self.data[key] = default
+                speaker_modes = loaded.get("speaker_detection_by_preset")
+                if not isinstance(speaker_modes, dict):
+                    speaker_modes = {}
+                speaker_modes = {key: value for key, value in speaker_modes.items()
+                                 if key in SPEAKER_DEFAULTS and isinstance(value, bool)}
+                # Earlier versions had a shared switch and reset it on mode
+                # changes. Preserve an existing opt-in without copying it to
+                # other modes or confusing the old off value with an override.
+                if schema < 11 and self.data["preset"] in SPEAKER_DEFAULTS and loaded.get("speaker_detection") is True:
+                    speaker_modes.setdefault(self.data["preset"], True)
+                self.data["speaker_detection_by_preset"] = speaker_modes
                 self.data["chunk_seconds"] = bounded_int(self.data.get("chunk_seconds"), 30, 5, 60)
                 self.data["beam_size"] = bounded_int(self.data.get("beam_size"), 8, 1, 10)
                 self.data["conversation_font_size"] = bounded_int(self.data.get("conversation_font_size"), 22, 14, 48)
