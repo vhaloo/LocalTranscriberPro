@@ -100,7 +100,7 @@ class Harness(RecordingMixin):
         self.results = segments
         return None
 
-    def _finish_recording(self, _saved, _backend):
+    def _finish_recording(self, _saved, _backend, _worker_segments=None):
         self.finished = True
 
     def _fail_recording(self, error):
