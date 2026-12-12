@@ -1,4 +1,4 @@
-# Traduction et lecture locales — 4.0.0
+# Traduction et lecture locales — 4.0.1
 
 ## Révision 4.0 / Review
 
@@ -72,7 +72,7 @@ The transcript stays visible while settings scroll. Live previews are provisiona
 
 Cliquez **Traduction universelle live**. Choisissez votre langue dans **Langue de destination / votre langue**. Laissez **Autre langue de la conversation** sur détection automatique, ou choisissez une langue connue. La recherche accepte un nom français/anglais et un code. Le troisième sélecteur ajoute, si nécessaire, une langue commune à tout le compte rendu.
 
-Lancez **Enregistrer**. Le modèle de reconnaissance et MADLAD doivent être préparés avant la capture ; la progression explique les premiers téléchargements. Les modèles préparés s'utilisent hors ligne. La traduction exige 12 Go de RAM totale et 6 Go disponibles ; l'interface signale une machine insuffisante. Un modèle vocal compatible est sélectionné automatiquement ; le bouton **Modèle vocal** permet de le changer.
+Lancez **Enregistrer**. Le modèle de reconnaissance et MADLAD doivent être préparés avant la capture ; la progression explique les premiers téléchargements. Les modèles préparés s'utilisent hors ligne. Sur le processeur, MADLAD 3B demande normalement 12 Gio de RAM et 6 Gio disponibles. Sous pression mémoire, une carte NVIDIA compatible INT8/FP16 peut prendre en charge le modèle avec 16 Gio de RAM, 3 Gio de marge système et 4,25 Gio de mémoire vidéo encore libres après le chargement de la reconnaissance. Le mode CPU avec mémoire virtuelle autorise un essai plus lent. Un modèle vocal compatible est sélectionné automatiquement ; le bouton **Modèle vocal** permet de le changer.
 
 ## Deux langues, deux directions
 
@@ -143,7 +143,7 @@ Le bouton de mise à jour de l'en-tête indique une nouvelle version, son télé
 **English:** explicit CPU paging retains your requested recognizer/translator with cancellable worker isolation, without changing OS settings. Default accuracy can also use isolated CPU paging when physical RAM is insufficient; Speed keeps physical-memory admission. Quiet startup checks use a header badge; Windows signed updates may install after 60 idle seconds with active work and private text protected. Both preferences are in Settings → Recognition. Mac/Linux retain manual experimental replacement.
 
 
-## Préparation à la demande — 4.0.0
+## Préparation à la demande — 4.0.1
 
 Le démarrage et les changements de mode ne téléchargent aucun modèle. Le profil retenu et le processeur prévu apparaissent dans le panneau de gauche. **Préparer ce modèle** ou le premier traitement télécharge uniquement le modèle de reconnaissance retenu, puis le moteur de traduction et les composants nécessaires aux fonctions activées. Les voix françaises et anglaises sont incluses ; les autres restent proposées au cas par cas. Les modèles déjà préparés sont réutilisés.
 

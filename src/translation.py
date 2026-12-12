@@ -162,7 +162,19 @@ class TranslationEngine:
                     raise
             hardware.refresh_resources()
             required_ram = 14 if self.model_id.endswith("7b") else 6
-            if not allow_cpu_virtual_memory and (hardware.effective_available_ram_gb < required_ram or hardware.ram_gb < required_ram * 2):
+            # Speech weights stay resident. Only measured *free* video memory
+            # can be used for the translator. The 3B GPU loader does not need
+            # room for a second full CPU copy when using INT8/FP16.
+            host = hardware.effective_available_ram_gb
+            free_vram = hardware.gpu_vram_free_gb or 0
+            gpu = (not allow_cpu_virtual_memory and hardware.ctranslate_cuda
+                   and free_vram >= (10 if self.model_id.endswith("7b") else 4))
+            cpu_ready = host >= required_ram and hardware.ram_gb >= required_ram * 2
+            gpu_only = (gpu and self.model_id == "madlad400-3b" and hardware.cuda_int8_float16
+                        and hardware.ram_gb >= 16 and host >= 3 and free_vram >= 4.25)
+            logging.info("Translator admission: %s, host %.2f GiB, free GPU %.2f GiB, GPU route %s",
+                         self.model_id, host, free_vram, gpu and (cpu_ready or gpu_only))
+            if not (allow_cpu_virtual_memory or cpu_ready or gpu_only):
                 raise TranslationResourceError(f"Traduction {self.model_id}: {required_ram * 2} Go de RAM totale et {required_ram} Go disponibles nécessaires.")
             self.cache.mkdir(parents=True, exist_ok=True)
             import shutil
@@ -174,9 +186,7 @@ class TranslationEngine:
             import sentencepiece
 
             self.tokenizer = sentencepiece.SentencePieceProcessor(model_file=str(folder / ("spiece.model" if self.model_id.endswith("7b") else "sentencepiece.model")))
-            # ASR remains resident: its memory cannot be reclaimed to admit MT.
-            free_vram = hardware.gpu_vram_free_gb if hardware.gpu_vram_free_gb is not None else hardware.gpu_vram_gb
-            self.device = "cuda" if not allow_cpu_virtual_memory and hardware.ctranslate_cuda and free_vram >= (10 if self.model_id.endswith("7b") else 4) else "cpu"
+            self.device = "cuda" if gpu else "cpu"
             try:
                 self.model = ctranslate2.Translator(str(folder), device=self.device,
                     compute_type="int8_float16" if self.device == "cuda" else "int8",
@@ -184,6 +194,9 @@ class TranslationEngine:
             except (RuntimeError, ValueError, OSError):
                 if self.device != "cuda":
                     raise
+                if not cpu_ready:
+                    self.tokenizer = None
+                    raise TranslationResourceError("Not enough free memory for local translation on this device") from None
                 logging.exception("Translation GPU initialization failed; using local CPU")
                 self.device = "cpu"
                 self.model = ctranslate2.Translator(str(folder), device="cpu", compute_type="int8",

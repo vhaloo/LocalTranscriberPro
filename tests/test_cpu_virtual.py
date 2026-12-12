@@ -184,3 +184,54 @@ def test_switching_simple_tasks_keeps_the_explicit_cpu_model(preset):
         speaker_var=variable)
     TranscriberApp._apply_maximum_quality_defaults(app, preset)
     assert app.selected_model_id == "large-v3" and app.selected_device == "cpu-virtual"
+
+
+@pytest.mark.parametrize("overrides,expected", [
+    ({}, "cuda"),
+    ({"gpu_vram_free_gb": None}, "blocked"),
+    ({"gpu_vram_free_gb": 4.2}, "blocked"),
+    ({"commit_free_gb": 4.9}, "blocked"),
+    ({"cuda_int8_float16": False}, "blocked"),
+    ({"ctranslate_cuda": False}, "blocked"),
+    ({"ram_gb": 12}, "blocked"),
+    ({"commit_free_gb": 12, "gpu_vram_free_gb": None}, "cpu"),
+])
+def test_translation_on_gpu_under_memory_pressure(tmp_path, monkeypatch, overrides, expected):
+    hardware = low_memory(**dict(dict(ram_gb=32, available_ram_gb=12, commit_free_gb=5.5,
+        gpu_vram_gb=12, gpu_vram_free_gb=4.6, ctranslate_cuda=True, cuda_int8_float16=True), **overrides))
+    hardware.refresh_resources = lambda: None
+    devices = []
+    monkeypatch.setitem(sys.modules, "ctranslate2", SimpleNamespace(Translator=lambda _, **kwargs:
+        devices.append((kwargs["device"], kwargs["compute_type"])) or object()))
+    monkeypatch.setitem(sys.modules, "sentencepiece", SimpleNamespace(SentencePieceProcessor=lambda **_: object()))
+    engine = TranslationEngine(tmp_path, isolated_cpu=False)
+    engine.prepare = lambda *_: tmp_path
+    engine._complete = lambda: True
+    if expected == "blocked":
+        with pytest.raises(TranslationResourceError):
+            engine.load(hardware, allow_download=False)
+        assert not devices
+    else:
+        engine.load(hardware, allow_download=False)
+        assert devices == [(expected, "int8_float16" if expected == "cuda" else "int8")]
+
+
+def test_no_cpu_retry_when_translation_fails_on_gpu_without_host_budget(tmp_path, monkeypatch):
+    hardware = low_memory(ram_gb=32, available_ram_gb=12, commit_free_gb=5.5,
+        gpu_vram_gb=12, gpu_vram_free_gb=4.6, ctranslate_cuda=True, cuda_int8_float16=True)
+    hardware.refresh_resources = lambda: None
+    devices = []
+
+    def fail(_, **kwargs):
+        devices.append(kwargs["device"])
+        raise RuntimeError("device busy")
+
+    monkeypatch.setitem(sys.modules, "ctranslate2", SimpleNamespace(Translator=fail))
+    monkeypatch.setitem(sys.modules, "sentencepiece", SimpleNamespace(SentencePieceProcessor=lambda **_: object()))
+    engine = TranslationEngine(tmp_path, isolated_cpu=False)
+    engine.prepare = lambda *_: tmp_path
+    engine._complete = lambda: True
+    with pytest.raises(TranslationResourceError):
+        engine.load(hardware, allow_download=False)
+    assert devices == ["cuda"]
+    assert engine.model is None and engine.tokenizer is None

@@ -1,4 +1,4 @@
-# Démarrer simplement / Getting started — 4.0.0
+# Démarrer simplement / Getting started — 4.0.1
 
 ## Trouver, marquer et relire
 

@@ -76,7 +76,7 @@ The updater requires the exact asset name `LocalTranscriberPro-X.Y.Z-Windows-x64
 After native checks, `experimental-package-check.yml` can inspect Mac/Linux containers and attach all five exact package artifacts to an existing empty draft, using their completed run IDs. It verifies sizes and hashes before and after upload and will not replace a conflicting asset or publish the draft. Download the resulting exact packages, verify them against `SHA256SUMS.txt`, then run:
 
 ```text
-python scripts/sign_release.py VERIFIED_PACKAGE_FOLDER --key PRIVATE_KEY_PATH --version 4.0.0
+python scripts/sign_release.py VERIFIED_PACKAGE_FOLDER --key PRIVATE_KEY_PATH --version 4.0.1
 ```
 
 The raw 32-byte Ed25519 private key must remain outside Git, logs, artifacts and packaged files. The verifier's public key must match that key before building. Upload only the resulting public manifest and signature, with the matching checksum manifest. Do not regenerate a key during a retry. Check all published asset bytes against the signed manifest after publication. Independent update signatures do not supply Authenticode or Apple notarization; those need separately provisioned certificates.

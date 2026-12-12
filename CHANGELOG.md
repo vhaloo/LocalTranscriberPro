@@ -1,7 +1,8 @@
 # Changelog
 
-## 4.0.0
+## 4.0.1
 
+- Kept MADLAD 3B on compatible GPUs when the CPU memory budget is tight. Measure free VRAM after loading speech recognition and avoid an unsafe CPU retry if GPU initialization fails.
 - Added a searchable command menu, transcript review, bookmarks, speaker-wide renaming per input, history text search and printable offline HTML for a whole session or filtered results.
 - Made the source, active model, color key, level meter, reading position and progress easier to see. Added English and French guidance and ten new screenshots.
 - Reduced work when live turns arrive in paragraphs or bilingual sessions. Kept speech mappings, earlier selections, pending translations and bookmarks through updates.

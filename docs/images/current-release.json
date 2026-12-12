@@ -1,45 +1,45 @@
 {
-  "version": "4.0.0",
+  "version": "4.0.1",
   "ui_language": "en",
   "images": [
     {
-      "file": "local-transcriber-pro-4.0.0-actions.jpg",
+      "file": "local-transcriber-pro-4.0.1-actions.jpg",
       "sha256": "f3f748a7234bfd83fada38d568e3a01a734b2f923156e704c212e7acab8bb59a"
     },
     {
-      "file": "local-transcriber-pro-4.0.0-audience.jpg",
+      "file": "local-transcriber-pro-4.0.1-audience.jpg",
       "sha256": "14ebc0e34e7c61eca69913ed2cd4f6291f9624cb4f91ce7d170b6894ff4c8079"
     },
     {
-      "file": "local-transcriber-pro-4.0.0-files.jpg",
+      "file": "local-transcriber-pro-4.0.1-files.jpg",
       "sha256": "ae6f028e25d0c17d75907a8f74550861dac93b5b5d73896fa231f044ddfd889c"
     },
     {
-      "file": "local-transcriber-pro-4.0.0-memory.jpg",
+      "file": "local-transcriber-pro-4.0.1-memory.jpg",
       "sha256": "19361e887f1a27a50361b5be633a0016a6e7b0fa98fb6ec3f93ad057aff02a0f"
     },
     {
-      "file": "local-transcriber-pro-4.0.0-models.jpg",
+      "file": "local-transcriber-pro-4.0.1-models.jpg",
       "sha256": "62e41c9f0be5562f5acf75669090b9c0d479cf7a044a2507f54b29fdaa3ff934"
     },
     {
-      "file": "local-transcriber-pro-4.0.0-review.jpg",
+      "file": "local-transcriber-pro-4.0.1-review.jpg",
       "sha256": "b274dfbb8ace37b6a7448962ad346b069ec9ee373ff0b97c0e7bff13310ce3a0"
     },
     {
-      "file": "local-transcriber-pro-4.0.0-settings.jpg",
+      "file": "local-transcriber-pro-4.0.1-settings.jpg",
       "sha256": "0f6010506a55ed46d311deebfc9b3d6a695cbaba38b66115a20d270c3c4a7436"
     },
     {
-      "file": "local-transcriber-pro-4.0.0-setup-review.jpg",
+      "file": "local-transcriber-pro-4.0.1-setup-review.jpg",
       "sha256": "fb011505e62c83fc4552f59a918eaa20b267de7679102539758bd2f5b90fde4e"
     },
     {
-      "file": "local-transcriber-pro-4.0.0-universal.jpg",
+      "file": "local-transcriber-pro-4.0.1-universal.jpg",
       "sha256": "80971c24714bd6929b70cf046681b98292ee0a5798edbb16e20b8d999526841b"
     },
     {
-      "file": "local-transcriber-pro-4.0.0-wizard.jpg",
+      "file": "local-transcriber-pro-4.0.1-wizard.jpg",
       "sha256": "1f93ef2cbe17be058812aea6a9cfa19bd747b11f82ed26786579f2d49186b7c2"
     }
   ],
