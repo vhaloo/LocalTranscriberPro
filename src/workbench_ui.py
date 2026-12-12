@@ -10,6 +10,7 @@ from tkinter import filedialog, messagebox, simpledialog
 import customtkinter as ctk
 
 from src.click_speech import insert_speech_line, selected_lines
+from src.desk_ui import DeskMixin
 from src.exports import write_bundle
 from src.private_session import decrypt_segments, save_private
 from src.review import audience_lines, retranslate_segment, review_values
@@ -22,7 +23,7 @@ from src.ui_lifecycle import ManagedToplevel
 PANEL = "#16233D"
 
 
-class WorkbenchMixin:
+class WorkbenchMixin(DeskMixin):
     def _tool_dialog(self, title, width, height):
         width = min(width, self.winfo_screenwidth()-60)
         height = min(height, self.winfo_screenheight()-100)
@@ -177,22 +178,26 @@ class WorkbenchMixin:
         self._bind_click_speech(window.box)
         self._update_audience()
 
-    def review_turns(self):
+    def edit_turn(self, key):
         if not self.transcript_data:
             return
         self.transcript_data = identified(self.transcript_data)
-        dialog = self._tool_dialog(self.t("review_turns"), 900, 780)
+        target = next((item for item in self.transcript_data if item["segment_id"] == key), None)
+        if target is None:
+            return
+        dialog = self._tool_dialog(self.t("review_turns"), 900, 745)
+        dialog.grab_set()
         dialog.t = self.t
         dialog.configure(fg_color="#08101F")
         ctk.CTkLabel(dialog, text=self.t("review_turns_help"), wraplength=830, justify="left").pack(padx=20, pady=12)
-        choices = {f"{index + 1} · {item.get('source_text', item.get('text', ''))[:85]}": item["segment_id"]
-                   for index, item in enumerate(self.transcript_data)}
+        choices = {f"{index + 1} · {item.get('source_text', item.get('text', ''))[:85]}": key
+                   for index, item in enumerate(self.transcript_data) if item is target}
         selected = {"id": next(iter(choices.values()))}
         history = ctk.CTkLabel(dialog, text="", text_color="#9AA8BE")
-        source = ctk.CTkTextbox(dialog, height=150, font=("Segoe UI", 20), wrap="word")
+        source = ctk.CTkTextbox(dialog, height=90, font=("Segoe UI", 18), wrap="word")
         source_preview = ctk.CTkLabel(dialog, text="", font=("Segoe UI", 18), wraplength=830,
                                      anchor="e", justify="right", text_color="#9AA8BE")
-        translated = ctk.CTkTextbox(dialog, height=150, font=("Segoe UI", 20), wrap="word")
+        translated = ctk.CTkTextbox(dialog, height=90, font=("Segoe UI", 18), wrap="word")
         speaker = ctk.CTkEntry(dialog, placeholder_text=self.t("review_speaker"))
         language_row = ctk.CTkFrame(dialog, fg_color="transparent")
         language_row.grid_columnconfigure((0, 1), weight=1)
@@ -221,13 +226,13 @@ class WorkbenchMixin:
             choose_source_language(item.get("source_language", item.get("language", "und")))
             choose_destination(item.get("target_language"))
             history.configure(text=self.t("review_history", count=len(item.get("revisions", []))))
-            source_preview.configure(text=display_line(source.get("1.0", "end-1c"))[0])
-        picker = ctk.CTkOptionMenu(dialog, values=list(choices), command=load, width=840)
-        picker.pack(fill="x", padx=20, pady=7)
+            source_preview.configure(text=display_line(source.get("1.0", "end-1c")[:70])[0])
+        caption = next(iter(choices))
+        ctk.CTkLabel(dialog, text=caption[:72], text_color="#68E3C0", anchor="w").pack(fill="x", padx=20)
         ctk.CTkLabel(dialog, text=self.t("review_source")).pack(anchor="w", padx=20)
         source.pack(fill="x", padx=20, pady=4)
         source_preview.pack(fill="x", padx=20, pady=4)
-        source.bind("<KeyRelease>", lambda _: source_preview.configure(text=display_line(source.get("1.0", "end-1c"))[0]))
+        source.bind("<KeyRelease>", lambda _: source_preview.configure(text=display_line(source.get("1.0", "end-1c")[:70])[0]))
         ctk.CTkLabel(dialog, text=self.t("review_translation")).pack(anchor="w", padx=20)
         translated.pack(fill="x", padx=20, pady=4)
         ctk.CTkLabel(dialog, text=self.t("review_speaker")).pack(anchor="w", padx=20)
@@ -260,7 +265,7 @@ class WorkbenchMixin:
                     if (dialog.winfo_exists() and selected["id"] == result.get("segment_id")
                             and source.get("1.0", "end-1c").strip() == source_value.strip()
                             and translated.get("1.0", "end-1c") == corrected.get("text", "")):
-                        load(picker.get())
+                        load(caption)
                 self._workbench_job(operation, finished)
             history.configure(text=self.t("review_history", count=len(corrected.get("revisions", []))))
         buttons = ctk.CTkFrame(dialog, fg_color="transparent")
@@ -272,12 +277,41 @@ class WorkbenchMixin:
         load(next(iter(choices)))
 
     def _apply_review(self, item):
-        self.session_controller.correct(item)
+        self.apply_reviews([item])
+
+    def apply_reviews(self, items):
+        for item in items:
+            self.session_controller.correct(item)
         self.transcript_data = self.session_controller.snapshot(self.transcript_data)
         self.render_transcript()
+        self._save_review()
+
+    def set_bookmark(self, item, value):
+        key = item["segment_id"]
+        for index, row in enumerate(self.transcript_data):
+            if row.get("segment_id") == key:
+                self.session_controller.bookmark(key, value)
+                self.transcript_data[index] = dict(row, bookmark=value)
+                self._recovery_dirty = True
+                self._refresh_document_stats()
+                self._save_review()
+                break
+
+    def _save_review(self):
         self._save_backup()
         if self.current_session_base and not self.private_mode and not self.recorder.recording and not self.busy:
-            write_bundle(self.current_session_base, self.transcript_data, self.transcript_format_options())
+            # Never overwrite one file's export with a combined multi-file timeline.
+            try:
+                base = self.current_session_base
+                original_ids = self.__dict__.get("_session_export_ids")
+                current_ids = tuple(row.get("segment_id") for row in self.transcript_data if row.get("input_mode") != "typed")
+                if original_ids is not None and original_ids != current_ids:
+                    base = self._new_output_base("Review")
+                    self.current_session_base = base
+                write_bundle(base, self.transcript_data, self.transcript_format_options())
+                self._session_export_ids = current_ids
+            except (OSError, ValueError, AttributeError, TypeError) as error:
+                self._set_status(self.t("desk_save_failed", error=error))
 
     def _apply_retranslation(self, item):
         current = next((value for value in self.transcript_data if value.get("segment_id") == item.get("segment_id")), None)

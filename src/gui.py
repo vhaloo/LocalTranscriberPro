@@ -61,6 +61,7 @@ from src.recording_ui import RecordingMixin
 from src.segments import shift_segments, validate_segments
 from src.session import SessionController, identified
 from src.settings import SettingsStore, bounded_int, ensure_output_folder, speaker_detection_for
+from src.tooltip import ToolTip
 from src.transcriber import EngineStatus, TranscriberEngine, TranscriptionOptions
 from src.transcript_format import TranscriptFormat, format_segment, format_transcript, plain_segments
 from src.translation_ui import render_conversation
@@ -257,6 +258,13 @@ class HistoryDialog(ManagedToplevel):
             wraplength=820,
         ).pack(anchor="w", padx=28, pady=(0, 12))
 
+        self.query = ctk.CTkEntry(self, placeholder_text=self.t("history_filter"), height=36, fg_color=PANEL_ALT)
+        self.query.pack(fill="x", padx=28, pady=(0, 12))
+        ToolTip(self.query, self.t("history_filter_help"))
+        self.lookup = threading.Event()
+        self.pending_lookup = None
+        self.all_records = None
+        self.query.bind("<KeyRelease>", self._schedule_lookup)
         scroll = ctk.CTkScrollableFrame(self, fg_color=PANEL, corner_radius=18)
         scroll.pack(fill="both", expand=True, padx=28, pady=(0, 14))
         self.results = scroll
@@ -284,7 +292,7 @@ class HistoryDialog(ManagedToplevel):
                 except (OSError, sqlite3.Error):
                     logging.warning("Could not check the export folder for older sessions", exc_info=True)
             try:
-                records = parent.history.list_sessions()
+                records = parent.history.list_sessions(limit=-1)
             except sqlite3.Error:
                 logging.exception("Could not read transcription history")
                 records = None
@@ -298,13 +306,56 @@ class HistoryDialog(ManagedToplevel):
         if not records:
             self.loading.configure(text=self.t("history_empty" if records == [] else "history_unavailable"))
             return
-        self.loading.destroy()
-        self.records = records
+        self.all_records = records
+        self._schedule_lookup()
+
+    def destroy(self):
+        self.lookup.set()
+        super().destroy()
+
+    def _schedule_lookup(self, _event=None):
+        if self.all_records is None:
+            return
+        self.lookup.set()
+        if self.pending_lookup is not None:
+            self.after_cancel(self.pending_lookup)
+        self.pending_lookup = self.after(250 if self.query.get() else 1, self._lookup)
+
+    def _lookup(self):
+        from src.history import search_sessions
+
+        self.pending_lookup = None
+        query = self.query.get().strip()
+        cancel = self.lookup = threading.Event()
+        self.loading.configure(text=self.t("history_loading"))
+        self.loading.pack(pady=15)
+
+        def work():
+            rows = search_sessions(self.all_records, query, cancel)
+            if not cancel.is_set():
+                self.parent_app._safe_ui(self._show_matches, rows, cancel)
+
+        threading.Thread(target=work, name="local-history-search", daemon=True).start()
+
+    def _show_matches(self, rows, cancel):
+        if cancel.is_set() or not self.winfo_exists():
+            return
+        for row in self.results.winfo_children():
+            if row not in (self.more, self.loading):
+                cancel_widget_timers(row)
+                row.destroy()
+        self.results._parent_canvas.yview_moveto(0)
+        self.shown = 0
+        self.records = rows
         self._show_more()
+        if rows:
+            self.loading.pack_forget()
+        else:
+            self.loading.configure(text=self.t("history_zero"))
 
     def _show_more(self) -> None:
         self.more.pack_forget()
-        page = self.records[self.shown:self.shown + 30]
+        page = self.records[self.shown:self.shown + 15]
         for record in page:
             self._add_record(self.results, record)
         self.shown += len(page)
@@ -329,7 +380,7 @@ class HistoryDialog(ManagedToplevel):
         ).pack(fill="x")
         meta = self.t(
             "history_meta",
-            task=self.t(f"task_{record.task}") if record.task in {"files", "conference", "dictation", "link"} else self.t("history_legacy"),
+            task=self.t(f"workspace_task_{record.task}") if record.task in {"files", "conference", "dictation", "link", "universal"} else self.t("history_legacy"),
             duration=format_duration(record.duration_seconds),
             words=record.word_count,
             model=record.model or "—",
@@ -942,6 +993,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         self.hardware_ready = self.hardware.has_safe_model(self.selected_device, cached_models)
         self.pending_files: list[str] = []
         self.video_cookies_file = ""
+        self.document_revision = 0
         self.transcript_data: list[dict[str, Any]] = []
         self.recording_spool: RecordingSpool | None = None
         self.recording_offset = 0.0
@@ -966,6 +1018,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         self.gpu_preload_timer = None
         self.gpu_preload_cancel = None
         self.gpu_preload_key = None
+        self.gpu_retry = 0
         self.active_recording_base: Path | None = None
         self.translation_target = self.settings.get("translation_target", "fr" if self.t.language == "fr" else "en")
         self.conversation_partner = self.settings.get("conversation_partner", "auto")
@@ -1179,9 +1232,9 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         for task_id, button in self.task_buttons.items():
             selected = task_id == self.preset
             button.configure(
-                fg_color=ACCENT_DARK if selected else PANEL,
-                hover_color=ACCENT if selected else PANEL_ALT,
-                text_color="#07140F" if selected else TEXT,
+                fg_color="#193D3B" if selected else "transparent",
+                hover_color="#20544B" if selected else PANEL_ALT,
+                text_color=ACCENT if selected else TEXT,
             )
         for task_id, button in getattr(self, "simple_task_buttons", {}).items():
             selected = task_id == self.preset
@@ -1296,6 +1349,12 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
                 active=self.recorder.monitoring or self.recorder.recording,
                 recording=self.recorder.recording and not self.recorder.paused,
             )
+            indicator = self.recorder.recording, self.recorder.monitoring, self.preset
+            if getattr(self.microphone_status_label, "_last_state", None) == indicator:
+                self._update_pipeline_display()
+                self.after(60, self._update_microphone_meter)
+                return
+            self.microphone_status_label._last_state = indicator
             if self.recorder.recording:
                 self.microphone_status_label.configure(
                     text=self.t("microphone_recording"),
@@ -1461,23 +1520,28 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             self.model_button.configure(text=model_label(self.selected_model_id, self.t.language))
         if hasattr(self, "simple_auto_summary_label"):
             selection = self.hardware.selection_compatibility(self.selected_model_id, self.selected_device,
-                self.engine.cached_model_ids(), self.selected_language)
+                cached := self.engine.cached_model_ids(), self.selected_language)
             resolved = selection.model_id
             route = selection.device or "cpu"
             virtual = selection.reason_code == "cpu_virtual"
             status = self.last_engine_status
+            state = "desk_model_cached" if resolved in cached else "desk_model_new"
             if (status is not None and status.requested_model_id == self.selected_model_id
                     and status.requested_device == self.selected_device
                     and getattr(self.engine, "model_name", None) == status.model_id):
                 resolved, route = status.model_id, status.device
                 virtual = status.memory_mode == "virtual"
+                state = "desk_model_ready"
+            detail = self.t("device_cpu_virtual") if virtual else route.upper()
+            if state == "desk_model_ready" and route == "cuda":
+                detail += " · " + status.compute_type.upper()
             self.simple_auto_summary_label.configure(
                 text=self.t(
                     "workspace_profile_summary",
                     model=("OpenAI Whisper " if get_model(resolved).family == "whisper" else "") + resolved,
-                    device=self.t("device_cpu_virtual") if virtual else route.upper(),
+                    device=detail,
                     count=get_model(resolved).language_count,
-                )
+                ) + "  ·  " + self.t(state)
             )
 
     def _spoken_language_changed(self, label: str) -> None:
@@ -1529,11 +1593,16 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             save=True,
         )
 
+    def _speaker_count_changed(self, count):
+        self.settings.set("speaker_count", count, save=True)
+        self._workspace_refresh()
+
     def _speaker_detection_changed(self) -> None:
         choices = self.settings.get("speaker_detection_by_preset")
         if self.preset != "universal":
             self.settings.set("speaker_detection_by_preset", {**choices, self.preset: bool(self.speaker_var.get())})
         self.persist_settings()
+        self._workspace_refresh()
 
     def job_config(self, *, speaker_preset: str | None = None) -> dict[str, Any]:
         speaker = (self.speaker_var.get() if speaker_preset is None or speaker_preset == self.preset
@@ -1547,6 +1616,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             "conversation": self.preset == "universal",
             "partner_language": None if self.conversation_partner == "auto" else self.conversation_partner,
             "third_language": None if self.translation_third == "none" else self.translation_third,
+            "speaker_count": self.settings.get("speaker_count", 0) or None,
             "speaker": bool(speaker) and (speaker_preset or self.preset) != "universal" and not self.private_mode,
             "vad": bool(self.vad_var.get()),
             "cleanup": bool(self.cleanup_var.get()),
@@ -1675,6 +1745,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         self._cancel_gpu_preload()
         if eligible and self._configuration_idle():
             self.gpu_preload_key = key
+            self.gpu_retry = 0
             self.gpu_preload_timer = self.after(1050, self._start_gpu_preload)
 
     def _start_gpu_preload(self) -> None:
@@ -1689,22 +1760,36 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
 
         def work():
             status = None
+            deferred = None
             try:
                 status = self.engine.preload_cuda(config["model"], config["device"], options)
+                if status is None and self.engine.model is None and not cancel.is_set():
+                    cached = self.engine.cached_model_ids()
+                    name = self.hardware.resolve_model(config["model"], config["device"], cached, config["language"])
+                    if name in cached and get_model(name).family == "whisper" and self.hardware.ctranslate_cuda:
+                        deferred = name
             except JobCancelled:
                 pass
             except Exception:
                 logging.warning("Startup GPU preload did not complete", exc_info=True)
-            self._safe_ui(self._finish_gpu_preload, cancel, status)
+            self._safe_ui(self._finish_gpu_preload, cancel, status, deferred)
 
         thread = threading.Thread(target=work, daemon=True, name="startup-gpu-preload")
         self.preload_threads = [item for item in self.preload_threads if item.is_alive()] + [thread]
         thread.start()
 
-    def _finish_gpu_preload(self, cancel: threading.Event, status: EngineStatus | None) -> None:
+    def _finish_gpu_preload(self, cancel: threading.Event, status: EngineStatus | None, deferred=None) -> None:
         if cancel is not self.gpu_preload_cancel:
             return
         self.gpu_preload_cancel = None
+        retry_delays = (15000, 45000, 120000)
+        if (deferred and not self.closing and self._configuration_idle() and self.gpu_preload_var.get()
+                and self.gpu_retry < len(retry_delays)):
+            self.gpu_preload_timer = self.after(retry_delays[self.gpu_retry], self._start_gpu_preload)
+            self.gpu_retry += 1
+            if self.gpu_retry == 1:
+                self._set_status(self.t("desk_gpu_wait", model=deferred))
+            return
         self.gpu_preload_key = None
         if status is None or self.closing or not self._configuration_idle():
             return
@@ -1927,7 +2012,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
                     segments = self._prepare_segments(result.get("segments", []), config["cleanup"])
                     if config["speaker"] and segments:
                         self._safe_ui(self._set_status, self.t("progress_diarizing"))
-                        segments = self.diarizer.process(filepath, segments, callback=logging.info, cancel_event=self.cancel_event)
+                        segments = self.diarizer.process(filepath, segments, num_speakers=config.get("speaker_count"), callback=logging.info, cancel_event=self.cancel_event)
                         speaker_warning = self.diarizer.last_warning or speaker_warning
                     file_segments = [dict(item, source=name, audio_path=str(filepath), audio_start=item["start"], audio_end=item["end"]) for item in segments]
                     display_segments = shift_segments(file_segments, session_offset)
@@ -1973,6 +2058,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             messagebox.showwarning(self.t("warning"), self.t("invalid_url"), parent=self)
             return
         config = self.job_config()
+        config["session_offset"] = max((item.get("end", 0) for item in self.transcript_data), default=-1) + 1.0
         config["video_cookies_file"] = self.video_cookies_file
         config["video_max_bytes"] = bounded_int(self.settings.get("video_max_mb", 2000), 2000, 512, 4000) * 1_000_000
         self._start_job(0)
@@ -2017,8 +2103,11 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             segments = self._prepare_segments(result.get("segments", []), config["cleanup"])
             if config["speaker"] and segments:
                 self._safe_ui(self._set_status, self.t("progress_diarizing"))
-                segments = self.diarizer.process(str(downloaded), segments, callback=logging.info, cancel_event=self.cancel_event)
-            self._safe_ui(self._append_segments, segments)
+                segments = self.diarizer.process(str(downloaded), segments, num_speakers=config.get("speaker_count"), callback=logging.info, cancel_event=self.cancel_event)
+            from uuid import uuid4
+            source_id = uuid4().hex
+            segments = [dict(item, source_id=source_id) for item in segments]
+            self._safe_ui(self._append_segments, shift_segments(segments, config.get("session_offset", 0.0)))
             saved = self.save_result_bundle(segments, downloaded.stem)
             self.estimator.observe(
                 result.get("duration", 0),
@@ -2066,6 +2155,10 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         self.render_transcript(append_from=first)
 
     def _replace_segments(self, segments: list[dict[str, Any]]) -> None:
+        delta = self.session_controller.append_delta(self.transcript_data, segments)
+        if delta is not None:
+            self._append_segments(delta)
+            return
         updated = self.session_controller.snapshot(segments)
         first = len(self.transcript_data)
         if updated == self.transcript_data:
@@ -2080,9 +2173,17 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         for index, item in enumerate(self.transcript_data):
             labeled = labels.get(item.get("segment_id"))
             if labeled is not None:
-                self.transcript_data[index] = {**item, **{
-                    key: labeled[key] for key in ("speaker", "speaker_warning") if key in labeled
-                }}
+                if item.get("speaker") and not labeled.get("speaker"):
+                    continue
+                merged = {**item, **{key: labeled[key] for key in ("speaker", "speaker_warning") if key in labeled}}
+                if item.get("speaker"):
+                    merged["speaker"] = item["speaker"]
+                if merged.get("speaker"):
+                    merged.pop("speaker_warning", None)
+                self.transcript_data[index] = merged
+                controller = self.__dict__.get("session_controller")
+                if controller and item.get("segment_id") in controller.edits:
+                    controller.correct(merged)
         self.render_transcript()
 
     def _preview_conversation(self, result: dict[str, Any], offset: float) -> None:
@@ -2105,10 +2206,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         bilingual = any("source_text" in item for item in self.transcript_data)
         signature = (options, confidence, bilingual, self.conversation_font_size)
         adjacent = append_from is not None and getattr(box, "_rendered_count", None) == append_from
-        # Plain paragraph layout may merge the previous final block with the
-        # new text. Its full rebuild keeps the editor and export in agreement.
-        append = (adjacent and append_from > 0 and getattr(box, "_render_signature", None) == signature
-                  and (bilingual or confidence or options.mode == "lines"))
+        append = adjacent and append_from > 0 and getattr(box, "_render_signature", None) == signature
         follow_end = widget.yview()[1] >= 0.995
         top = widget.index("@0,0") if not follow_end else None
         segments = self.transcript_data[append_from:] if append else self.transcript_data
@@ -2118,6 +2216,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             box.configure(font=("Segoe UI", self.conversation_font_size))
             box.delete("1.0", "end")
             box._speech_lines = {}
+            box._tail_block = None
         lines = []
         fallback = self._default_speech_language()
         if bilingual:
@@ -2133,11 +2232,31 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
                     box.insert("end", confidence_caption(item, self.t) + "\n", "confidence")
                     box.insert("end", "\n")
         else:
-            for item in plain_segments(segments, options):
+            # Only the final paragraph can absorb an adjacent new turn.
+            # Preserve earlier Tk rows, selection, scroll and speech mappings.
+            blocks = options.mode == "blocks"
+            extend = append and blocks and box._tail_block is not None
+            if extend:
+                last, row, last_line = box._tail_block
+                paragraphs = plain_segments([last, *segments], options)
+                if paragraphs[0]["text"] == last["text"]:
+                    paragraphs = paragraphs[1:]
+                else:
+                    end_row = int(widget.index("end-1c").split(".")[0])
+                    widget.delete(f"{row}.0", "end-1c")
+                    for n in range(row, end_row):
+                        box._speech_lines.pop(n, None)
+                    previous = previous.removesuffix(last_line).removesuffix("\n\n")
+                    extend = False
+            else:
+                paragraphs = plain_segments(segments, options)
+            for item in paragraphs:
                 line = format_segment(item, options)
                 if line:
-                    if lines and options.mode == "blocks":
+                    if (lines or extend) and blocks:
                         box.insert("end", "\n")
+                    if blocks:
+                        box._tail_block = (item, int(widget.index("end-1c").split(".")[0]), line)
                     lines.append(line)
                     insert_speech_line(box, line, item["text"], speech_language(item, fallback))
         if bilingual or self.speech_click_var.get():
@@ -2148,6 +2267,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         self._rendered_text = separator.join(value for value in (previous, added) if value)
         box._rendered_count = len(self.transcript_data)
         box._render_signature = signature
+        self._refresh_document_stats()
         widget.edit_modified(False)
         self._recovery_dirty = True
         if follow_end:
@@ -2155,16 +2275,14 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         elif not append and top:
             widget.yview(top)
         if append:
-            self._offer_detected_voice()
+            self._offer_detected_voice(segments)
             self._update_audience(append_from=append_from)
             self.transcript_search.schedule()
             return
-        self.conversation_legend.configure(text=self.t("translation_legend") if bilingual or self.preset == "universal" else "")
         if bilingual or self.preset == "universal":
             self.conversation_legend.grid()
         else:
             self.conversation_legend.grid_remove()
-        box.bind("<Button-3>", self._transcript_context_menu)
         self._offer_detected_voice()
         self._update_audience()
         self._workspace_refresh()
@@ -2183,6 +2301,8 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         if self.busy or self.recorder.recording:
             return
         self.transcript_data = []
+        self.current_session_base = None
+        self.session_controller = SessionController()
         self._clear_recovery_on_empty = True
         self.render_transcript()
         self._save_backup()
@@ -2199,6 +2319,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
 
     def export_selected(self, label: str) -> None:
         mapping = {
+            self.t("export_html"): ".html",
             self.t("export_txt"): ".txt",
             self.t("export_srt"): ".srt",
             self.t("export_vtt"): ".vtt",
@@ -2215,6 +2336,9 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         if not self.transcript_data and not self.textbox.get("1.0", "end-1c").strip():
             messagebox.showinfo(self.t("export"), self.t("no_text"), parent=self)
             return
+        if extension == ".html":
+            self.save_printable(self.transcript_data)
+            return
         path = filedialog.asksaveasfilename(
             parent=self,
             defaultextension=extension,
@@ -2224,7 +2348,11 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         if not path:
             return
         destination = Path(path)
-        self._write_export(destination, self.transcript_data)
+        try:
+            self._write_export(destination, self.transcript_data)
+        except (OSError, ValueError) as error:
+            messagebox.showerror(self.t("error"), self.t("desk_save_failed", error=error), parent=self)
+            return
         self._set_status(self.t("saved", path=destination))
         if self.open_result_var.get():
             self.open_file_safe(destination)
@@ -2256,6 +2384,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             return None
         base = base_override or self._new_output_base(prefix)
         self.current_session_base = base
+        self._session_export_ids = tuple(row.get("segment_id") for row in segments if row.get("input_mode") != "typed")
         text_path = base.with_suffix(".txt")
         json_path = base.with_suffix(".json")
         write_bundle(base, segments, self.transcript_format_options())
@@ -2302,6 +2431,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             self.transcript_data = identified(self.history.load_segments(record))
             self.session_controller = SessionController()
             self.current_session_base = Path(record.json_path).with_suffix("")
+            self._session_export_ids = tuple(row["segment_id"] for row in self.transcript_data if row.get("input_mode") != "typed")
         except (OSError, ValueError, TypeError) as error:
             messagebox.showerror(
                 self.t("error"), self.t("history_load_error", error=error), parent=self
@@ -2310,6 +2440,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         if record.task in {"files", "conference", "dictation", "link", "universal"}:
             self._switch_click_speech_mode(record.task)
             self.preset = record.task
+            self.speaker_var.set(speaker_detection_for(self.settings, self.preset))
             self._refresh_task_styles()
             self._update_source_context()
         self.render_transcript()
@@ -2406,6 +2537,8 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         if self.__dict__.get("private_mode", False):
             text = self.t("private_active") + " · " + text
         self.status_label.configure(text=text)
+        if "progress_bar" in self.__dict__:
+            self._job_controls()
 
     def _set_progress(self, value: float) -> None:
         self._last_progress = max(0.0, min(1.0, float(value)))
@@ -2463,8 +2596,12 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         edited = self._editor_text()
         if edited == self._rendered_text:
             return
-        self.transcript_data = apply_text_edits(self.transcript_data, self._rendered_text, edited)
+        self.transcript_data = identified(apply_text_edits(self.transcript_data, self._rendered_text, edited))
+        for item in self.transcript_data:
+            if item.get("edited") or item["segment_id"] in self.session_controller.edits:
+                self.session_controller.correct(item)
         self._rendered_text = edited
+        self._refresh_document_stats()
         self.textbox._rendered_count = -1
         self._recovery_dirty = True
         self._clear_recovery_on_empty = not self.transcript_data
@@ -2540,7 +2677,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         try:
             data = json.loads(self.backup_file.read_text(encoding="utf-8"))
             if isinstance(data, list):
-                self.transcript_data = validate_segments(data)
+                self.transcript_data = identified(validate_segments(data))
         except (OSError, ValueError, TypeError):
             return
 

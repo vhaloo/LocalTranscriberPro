@@ -1,6 +1,12 @@
-# Traduction et lecture locales — 3.7.2
+# Traduction et lecture locales — 4.0.0
 
-## Interface 3.7 / Workspace
+## Révision 4.0 / Review
+
+`Ctrl+B` marque le dernier passage ou retire son repère. `Ctrl+J` ouvre la révision. La recherche ignore les accents et parcourt les langues, les voix et les trois textes. **À vérifier** signale notamment une langue incertaine, un locuteur ambigu, des voix superposées, une traduction en attente, un indice de reconnaissance inférieur à 60 ou une différence de nombres. Ces rappels ne prouvent pas une erreur. Le bouton de réécoute utilise l’enregistrement local quand il est encore disponible.
+
+Use **Review** to check names, numbers and flagged turns. Open a turn to correct it or request retranslation. **Print / HTML** saves the visible results with timestamps and languages. The file has no external resources, audio paths or previous edits. It contains the displayed conversation in clear text. Use an encrypted session instead for protected storage.
+
+## Interface 4.0 / Workspace
 
 Les cinq usages restent à gauche : fichiers, traduction live, conférence, dictée et vidéo en ligne. Les outils pertinents restent visibles ; **Autres outils de session** donne accès à la révision, à l’écran interlocuteur, aux réponses écrites/lues, à la préparation hors ligne et à la confidentialité. La source et les trois choix de langue sont au-dessus du texte. **Paramètres** (`Ctrl+,`) contient quatre pages : **Application**, **Reconnaissance**, **Texte et voix**, **Fichiers et stockage**. Chaque réglage explique son effet, avec aide au survol/focus, touche F1 et bouton **?**. **M’aider à choisir** ouvre quatre étapes avec récapitulatif, sans démarrer de capture ni de téléchargement. [Démarrage et réglages détaillés](GETTING_STARTED.md).
 
@@ -137,7 +143,7 @@ Le bouton de mise à jour de l'en-tête indique une nouvelle version, son télé
 **English:** explicit CPU paging retains your requested recognizer/translator with cancellable worker isolation, without changing OS settings. Default accuracy can also use isolated CPU paging when physical RAM is insufficient; Speed keeps physical-memory admission. Quiet startup checks use a header badge; Windows signed updates may install after 60 idle seconds with active work and private text protected. Both preferences are in Settings → Recognition. Mac/Linux retain manual experimental replacement.
 
 
-## Préparation à la demande — 3.7.2
+## Préparation à la demande — 4.0.0
 
 Le démarrage et les changements de mode ne téléchargent aucun modèle. Le profil retenu et le processeur prévu apparaissent dans le panneau de gauche. **Préparer ce modèle** ou le premier traitement télécharge uniquement le modèle de reconnaissance retenu, puis le moteur de traduction et les composants nécessaires aux fonctions activées. Les voix françaises et anglaises sont incluses ; les autres restent proposées au cas par cas. Les modèles déjà préparés sont réutilisés.
 

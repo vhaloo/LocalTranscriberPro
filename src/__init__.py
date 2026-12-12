@@ -1,3 +1,3 @@
 """Local Transcriber Pro application package."""
 
-__version__ = "3.7.2"
+__version__ = "4.0.0"

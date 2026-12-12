@@ -45,9 +45,42 @@ class TapeMeter(tk.Canvas):
         self.recording = recording
         self._draw()
 
+    def _compact_meter(self, width, height):
+        """Reuse the canvas objects. The original dial needs at least 92 pixels."""
+        if not getattr(self, "_compact_items", None):
+            self.delete("all")
+            self._compact_items = (
+                self.create_line(0, 0, 1, 1, width=2),
+                self.create_line(0, 0, 1, 1, width=4, fill="#1A3747"),
+                self.create_line(0, 0, 1, 1, width=4),
+                self.create_text(0, 0, anchor="e", font=("Consolas", 10, "bold")),
+            )
+        wave, track, peak, label = self._compact_items
+        end = max(10, width - 78)
+        center, level = 0.42 * height, height - 6
+        samples = self.waveform if self.active and len(self.waveform) > 1 else [0, 0]
+        points = []
+        for index, sample in enumerate(samples):
+            points.extend((6 + (end - 6) * index / (len(samples) - 1),
+                           center * (1 - max(-0.86, min(0.86, sample * 6)))))
+        db = amplitude_to_db(self.peak)
+        color = "#FF7B86" if db > -3 else "#F4CC79" if db > -9 else "#62E2BA"
+        self.coords(wave, *points)
+        self.itemconfigure(wave, fill=("#FF8390" if self.recording else color) if self.active else "#42637A")
+        self.coords(track, 6, level, end, level)
+        self.coords(peak, 6, level, 6 + (end - 6) * (db + 60) / 60, level)
+        self.itemconfigure(peak, fill=color)
+        self.coords(label, width - 7, height / 2)
+        self.itemconfigure(label, fill=color if self.active else "#8FA9BC", text=f"{db:.0f} dB" if self.active else "— dB")
+
     def _draw(self) -> None:
-        width = max(320, self.winfo_width())
-        height = max(92, self.winfo_height())
+        width, height = self.winfo_width(), self.winfo_height()
+        if min(width, height) < 10:
+            return
+        if height < 92 or width < 320:
+            self._compact_meter(width, height)
+            return
+        self._compact_items = None
         self.delete("all")
         self.create_rectangle(0, 0, width, height, fill="#07131D", outline="#29445A", width=1)
 

@@ -877,6 +877,10 @@ from src.i18n_37 import register as register_guidance  # noqa: E402
 
 register_guidance(STRINGS)
 
+from src.i18n_40 import register as register_desk  # noqa: E402
+
+register_desk(STRINGS)
+
 
 def _native_ui_locale() -> str:
     """Prefer the display language to Windows' independent regional format."""

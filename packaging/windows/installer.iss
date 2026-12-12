@@ -1,6 +1,6 @@
 #define AppName "Local Transcriber Pro"
 #ifndef AppVersion
-#define AppVersion "3.7.2"
+#define AppVersion "4.0.0"
 #endif
 #ifndef AppSource
   #define AppSource "..\..\dist\" + AppVersion + "\LocalTranscriberPro"

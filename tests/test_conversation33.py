@@ -167,7 +167,8 @@ def test_unscored_recognizer_uses_real_local_language_hints_without_overriding_d
     assert "language_probability" not in unscored and unscored["text"] == "Bonjour"
 
 
-def test_automatic_conversation_pages_translation_without_downloading_a_second_asr():
+@pytest.mark.parametrize("requested", ["auto-multilingual", "large-v3"])
+def test_automatic_conversation_pages_translation_without_downloading_a_second_asr(requested):
     import threading
 
     from src.transcriber import EngineStatus, TranscriberEngine, TranscriptionOptions
@@ -180,10 +181,10 @@ def test_automatic_conversation_pages_translation_without_downloading_a_second_a
     engine.hardware = object()
     engine.language_identifier = None
     def load_asr(*_args):
-        model = "omnilingual-1b-v2" if not events else "large-v3"
+        model = "omnilingual-1b-v2" if requested == "auto-multilingual" and not events else "large-v3"
         events.append("asr:" + model)
         engine.backend = "omnilingual-onnx" if model.startswith("omni") else "faster-whisper"
-        status = EngineStatus(model, "auto", "cpu", engine.backend, "int8", "auto-multilingual")
+        status = EngineStatus(model, "auto", "cpu", engine.backend, "int8", requested)
         engine.current_status = status
         return status
     def load_translation(*_args, **kwargs):
@@ -195,10 +196,11 @@ def test_automatic_conversation_pages_translation_without_downloading_a_second_a
     engine._load_model_unlocked = load_asr
     engine.unload_model = lambda: events.append("unload-asr")
     engine.translator = SimpleNamespace(unload=lambda: None, configure=lambda *_: None, load=load_translation)
-    result = engine.load_model("auto-multilingual", options=TranscriptionOptions(
+    result = engine.load_model(requested, options=TranscriptionOptions(
         target_language="fr", conversation=True, offline=True))
-    assert events == ["asr:omnilingual-1b-v2", "mt", "mt"]
-    assert result.model_id == "omnilingual-1b-v2" and "translation_cpu_paging" in result.fallback_reason
+    expected = "omnilingual-1b-v2" if requested == "auto-multilingual" else "large-v3"
+    assert events == ["asr:" + expected, "mt", "mt"]
+    assert result.model_id == expected and "translation_cpu_paging" in result.fallback_reason
 
 
 def test_live_adaptation_never_replaces_a_working_arabic_pair_with_european_only_asr(monkeypatch):

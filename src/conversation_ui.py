@@ -15,10 +15,13 @@ from src.workbench_ui import WorkbenchMixin
 class ConversationMixin(WorkbenchMixin, SpeechOutputMixin):
     def _build_conversation_toolbar(self, toolbar):
         row = ctk.CTkFrame(toolbar, fg_color="transparent")
-        row.grid(row=1, column=0, columnspan=5, sticky="ew", pady=(6, 0))
+        row.grid(row=1, column=0, columnspan=6, sticky="ew", pady=(5, 0))
         row.grid_columnconfigure(0, weight=1)
-        self.conversation_legend = ctk.CTkLabel(row, text="", text_color="#5EE4B7", font=("Segoe UI", 12))
+        self.conversation_legend = ctk.CTkFrame(row, fg_color="transparent")
         self.conversation_legend.grid(row=0, column=0, sticky="w")
+        for key, color in (("desk_original", "#E9F1FF"), ("desk_translation", "#5EE4B7"), ("desk_third", "#77B7FF")):
+            ctk.CTkLabel(self.conversation_legend, text="●  " + self.t(key), text_color=color,
+                         height=23, font=("Segoe UI", 12)).pack(side="left", padx=(0, 14))
         tools = ctk.CTkFrame(row, fg_color="transparent")
         tools.grid(row=0, column=1, sticky="e")
         for label, delta in (("A−", -2), ("A+", 2)):
@@ -28,7 +31,7 @@ class ConversationMixin(WorkbenchMixin, SpeechOutputMixin):
             ToolTip(button, self.t("tip_font_size"))
         self.font_size_label = ctk.CTkLabel(tools, text=str(self.conversation_font_size), width=26)
         self.font_size_label.pack(side="left", padx=3)
-        self.reading_button = ctk.CTkButton(tools, text=self.t("reading_view"), width=170, height=29,
+        self.reading_button = ctk.CTkButton(tools, text=self.t("desk_label_read"), width=100, height=29,
                                            fg_color="#16233D", command=self.toggle_reading_view)
         self.reading_button.pack(side="left", padx=(5, 2))
         self.focus_pause = ctk.CTkButton(tools, text=self.t("pause"), width=85, height=29,
@@ -49,8 +52,10 @@ class ConversationMixin(WorkbenchMixin, SpeechOutputMixin):
         ToolTip(self.pipeline_label, self.t("tip_pipeline"))
         ToolTip(self.sampling_bar, self.t("tip_pipeline"))
         if getattr(self, "workspace_layout", False):
+            self.document_stats = ctk.CTkLabel(tools, text="", font=("Segoe UI", 12), text_color="#B8CBDB")
+            self.document_stats.pack(side="left", padx=(12, 0))
             tools.grid(row=0, column=0, columnspan=2, sticky="w")
-            self.conversation_legend.grid(row=1, column=0, columnspan=2, sticky="w", pady=(3, 0))
+            self.conversation_legend.grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 0))
             self.pipeline_label.grid(row=2, column=0, columnspan=2, sticky="ew")
             self.sampling_bar.grid(row=3, column=0, columnspan=2, sticky="ew")
             self.pipeline_label.grid_remove()
@@ -96,7 +101,7 @@ class ConversationMixin(WorkbenchMixin, SpeechOutputMixin):
                 except TclError:
                     pass
         self._apply_mode_visibility()
-        self.reading_button.configure(text=self.t("reading_exit" if self.reading_view else "reading_view"))
+        self.reading_button.configure(text=self.t("desk_label_exit" if self.reading_view else "desk_label_read"))
         self.render_transcript()
 
     def _escape_action(self):
@@ -115,10 +120,13 @@ class ConversationMixin(WorkbenchMixin, SpeechOutputMixin):
             return
         self.pipeline_updated = now
         recording = self.recorder.recording
+        active = recording or self.recorder.segmenting or self.pipeline_stage in {"transcribing", "translating", "separating"}
+        if not active and not self.busy and not self.pipeline_label.winfo_manager():
+            return
         self.focus_pause.configure(state="normal" if recording else "disabled",
                                    text=self.t("resume" if self.recorder.paused else "pause"))
         self.focus_stop.configure(state="normal" if recording else "disabled")
-        if recording or self.recorder.segmenting or self.pipeline_stage in {"transcribing", "translating", "separating"}:
+        if active:
             if getattr(self, "workspace_layout", False):
                 self.pipeline_label.grid()
                 self.sampling_bar.grid()

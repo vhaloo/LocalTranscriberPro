@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.0
+
+- Added a searchable command menu, transcript review, bookmarks, speaker-wide renaming per input, history text search and printable offline HTML for a whole session or filtered results.
+- Made the source, active model, color key, level meter, reading position and progress easier to see. Added English and French guidance and ten new screenshots.
+- Reduced work when live turns arrive in paragraphs or bilingual sessions. Kept speech mappings, earlier selections, pending translations and bookmarks through updates.
+- Added an optional known speaker count and bounded speaker scoring. Protected per-file exports during combined review and corrected the timeline for appended links.
+- Added mixed-precision CUDA admission for capable GPUs with limited free memory, bounded idle retries and CPU paging for translation alongside a manually selected speech model in automatic or CPU mode.
+- Added desktop regression tests and a reproducible rendering benchmark. Windows x64 and CPU installers, macOS Apple Silicon and Linux x86-64 packages use the same release source.
+
 ## 3.7.2
 
 - Use one clear starting action per workspace. The transcript toolbar keeps Find, Copy and Export beside a More menu for vocabulary and clearing.

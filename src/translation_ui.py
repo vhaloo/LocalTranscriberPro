@@ -208,6 +208,8 @@ def render_conversation(textbox, segments, options, translator=None, show_confid
             textbox.insert("end", "\n")
             continue
         prefix = f"[{format_timestamp(float(item.get('start', 0)), '.')[:8]}] " if options.show_timestamps else ""
+        if item.get("speaker"):
+            prefix += f"[{item['speaker']}] "
         if item.get("separated_source") and translator:
             prefix += "[" + translator("overlap_channel", value=item["separated_source"]) + "] "
         lines = [("original", f"{prefix}[{item.get('source_language', 'und')}] {item['source_text']}")]

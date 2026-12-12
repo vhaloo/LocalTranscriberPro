@@ -11,7 +11,15 @@ from uuid import uuid4
 
 
 def identified(segments):
-    return [dict(item, segment_id=item.get("segment_id") or uuid4().hex) for item in segments]
+    seen = set()
+    result = []
+    for item in segments:
+        key = item.get("segment_id")
+        if not isinstance(key, str) or not key or key in seen:
+            key = uuid4().hex
+        seen.add(key)
+        result.append(dict(item, segment_id=key))
+    return result
 
 
 class SessionController:
@@ -20,6 +28,7 @@ class SessionController:
         self.languages = None
         self.edits = {}
         self.extras = []
+        self.marks = {}
         self.generation = 0
 
     def configure_languages(self, target, partner=None, third=None):
@@ -39,12 +48,43 @@ class SessionController:
         with self._lock:
             self.edits[item["segment_id"]] = copy.deepcopy(item)
 
+    def bookmark(self, key, value):
+        with self._lock:
+            self.marks[key] = bool(value)
+
+    def _effective(self, item):
+        key = item.get("segment_id")
+        value = self.edits.get(key, item)
+        return dict(value, bookmark=self.marks[key]) if key in self.marks else value
+
+    def append_delta(self, previous, incoming):
+        """Copy only a verified suffix. Fall back for edits, earlier changes or late arrivals."""
+        with self._lock:
+            count = len(previous)
+            if self.extras or len(incoming) < count:
+                return None
+            if self.edits or self.marks:
+                if any(self._effective(incoming[i]) != before for i, before in enumerate(previous)):
+                    return None
+                delta = [self._effective(row) for row in incoming[count:]]
+            elif incoming[:count] != previous:
+                return None
+            else:
+                delta = incoming[count:]
+            last = previous[-1].get("start", 0) if previous else 0
+            for item in delta:
+                start = item.get("start", 0)
+                if start < last:
+                    return None
+                last = start
+            return copy.deepcopy(delta)
+
     def snapshot(self, segments):
         with self._lock:
             ids = {item.get("segment_id") for item in segments}
             values = [*segments, *(item for item in self.extras if item["segment_id"] not in ids)]
             values.sort(key=lambda item: item.get("start", 0))
-            return [copy.deepcopy(self.edits.get(item.get("segment_id"), item)) for item in values]
+            return [copy.deepcopy(self._effective(item)) for item in values]
 
     def add_reply(self, item):
         with self._lock:

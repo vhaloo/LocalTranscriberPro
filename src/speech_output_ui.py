@@ -132,9 +132,13 @@ class SpeechOutputMixin:
         return next((voice for voice in self.system_voices
                      if voice["language"].replace("-", "_").split("_")[0] == base), None)
 
-    def _offer_detected_voice(self):
-        for item in reversed(self.transcript_data):
+    def _offer_detected_voice(self, segments=None):
+        seen = set()
+        for item in reversed(self.transcript_data if segments is None else segments):
             code = normalize_language(item.get("source_language"))
+            if code in seen:
+                continue
+            seen.add(code)
             if code and code not in self.voice_offered and self.speech_output.supports(code) and not self.speech_output.ready(code):
                 self.voice_offered.add(code)
                 self.voice_prompt.configure(text=self.t("speech_download_detected", language=language_label(code, self.t.language)),

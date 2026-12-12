@@ -157,6 +157,7 @@ if __name__ == "__main__":
     parser.add_argument("--arabic", required=True, type=Path)
     parser.add_argument("--model", default="qwen3-asr-0.6b")
     parser.add_argument("--device", default="auto")
+    parser.add_argument("--translation-model", choices=("madlad400-3b", "madlad400-7b"), default="madlad400-3b")
     parser.add_argument("--word-timestamps", action="store_true")
     parser.add_argument("--require-preview", action="store_true", help="Require an observed preview in a spare-capacity test")
     parser.add_argument("--output", required=True, type=Path)
@@ -174,6 +175,7 @@ if __name__ == "__main__":
         silence = np.zeros(16000, dtype="float32")
         audio = np.concatenate([french, silence, arabic, silence, french, silence])
         harness = Harness(audio, args.model, args.device, args.word_timestamps, args.require_preview)
+        harness.options.translation_model = args.translation_model
         result = harness.run()
         result["local_voice_synthesis"] = True
     except Exception as error:

@@ -142,7 +142,7 @@ class RecordingMixin:
             segments_all = self.session_controller.snapshot(segments_all)
             if config["speaker"] and segments_all:
                 self._safe_ui(self._set_status, self.t("progress_diarizing"))
-                segments_all = self.diarizer.process(str(spool.path), segments_all, callback=logging.info, cancel_event=self.cancel_event)
+                segments_all = self.diarizer.process(str(spool.path), segments_all, num_speakers=config.get("speaker_count"), callback=logging.info, cancel_event=self.cancel_event)
                 self._safe_ui(self._apply_speaker_labels, segments_all)
             saved = self.save_result_bundle(
                 segments_all,

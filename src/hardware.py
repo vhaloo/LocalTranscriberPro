@@ -66,6 +66,7 @@ class HardwareProfile:
     parakeet_available: bool = False
     reclaimable_vram_gb: float = 0.0
     commit_free_gb: float | None = None
+    cuda_int8_float16: bool = False
 
     @property
     def effective_available_ram_gb(self) -> float:
@@ -146,6 +147,13 @@ class HardwareProfile:
             )
         return ModelCompatibility(spec.model_id, True, "cpu")
 
+    def compact_whisper(self, model_id: str) -> bool:
+        # Only use mixed precision when the runtime confirms support and
+        # full precision would otherwise require a CPU fallback.
+        return (model_id == "large-v3" and self.ctranslate_cuda and self.cuda_int8_float16
+                and self.gpu_vram_gb >= 10 and self.gpu_vram_free_gb is not None
+                and 5.25 <= self.gpu_vram_free_gb < get_model(model_id).vram_gb)
+
     def _cuda_compatibility(self, spec: ModelSpec) -> ModelCompatibility:
         runtime = self.torch_cuda if spec.family == "qwen" else (self.ctranslate_cuda or self.torch_cuda)
         if spec.family in {"parakeet", "omnilingual"} or not self.nvidia_detected or not runtime:
@@ -179,7 +187,7 @@ class HardwareProfile:
                 required=spec.vram_gb,
                 detected=self.gpu_vram_gb,
             )
-        if self.effective_free_vram_gb < spec.vram_gb:
+        if self.effective_free_vram_gb < spec.vram_gb and not self.compact_whisper(spec.model_id):
             return ModelCompatibility(
                 spec.model_id,
                 False,
@@ -320,14 +328,15 @@ class HardwareProfile:
     ) -> ModelCompatibility | None:
         """Admit early GPU loads only when measured headroom and local weights suffice."""
         free = self.gpu_vram_free_gb
-        if (not self.can_preload_cuda(device_mode) or free is None or free < 6
+        if (not self.can_preload_cuda(device_mode) or free is None or free < 5.25
                 or self.effective_available_ram_gb < 4):
             return None
         cached = set(cached_model_ids)
         selection = self.selection_compatibility(requested, device_mode, cached, language, task)
         spec = get_model(selection.model_id)
         if (not selection.supported or selection.device != "cuda" or spec.model_id not in cached
-                or free < spec.vram_gb or not spec.supports(language, task)):
+                or (free < max(6, spec.vram_gb) and not self.compact_whisper(spec.model_id))
+                or not spec.supports(language, task)):
             return None
         if spec.family == "whisper" and not self.ctranslate_cuda:
             return None
@@ -400,8 +409,10 @@ class HardwareProfile:
         # for a manual checkpoint; the automatic accuracy profile enables it.
         return self.fast_recommended_model(device_mode, cached, language, task)
 
-    def compute_type(self, device: str) -> str:
+    def compute_type(self, device: str, model_id: str = "") -> str:
         if device == "cuda":
+            if self.compact_whisper(model_id):
+                return "int8_float16"
             return "float16" if self.gpu_vram_gb >= 10 else "int8_float16"
         return "int8"
 
@@ -510,6 +521,7 @@ def detect_hardware(status_callback: HardwareStatusCallback | None = None) -> Ha
 
     report("hardware_engine", 0.50)
     ct2_cuda = False
+    cuda_int8_float16 = False
     cpu_backend_available = False
     cpu_compute_types: tuple[str, ...] = ()
     try:
@@ -518,6 +530,8 @@ def detect_hardware(status_callback: HardwareStatusCallback | None = None) -> Ha
         cpu_compute_types = tuple(sorted(ctranslate2.get_supported_compute_types("cpu")))
         cpu_backend_available = bool(cpu_compute_types)
         ct2_cuda = ctranslate2.get_cuda_device_count() > 0
+        if ct2_cuda:
+            cuda_int8_float16 = "int8_float16" in ctranslate2.get_supported_compute_types("cuda")
     except (ImportError, RuntimeError, OSError):
         pass
 
@@ -578,6 +592,7 @@ def detect_hardware(status_callback: HardwareStatusCallback | None = None) -> Ha
         nvidia_driver=nvidia_driver,
         nvidia_detected=bool(gpu_name) and not apple_silicon,
         ctranslate_cuda=ct2_cuda,
+        cuda_int8_float16=ct2_cuda and cuda_int8_float16,
         torch_cuda=torch_cuda,
         apple_silicon=apple_silicon,
         mlx_available=mlx_available,

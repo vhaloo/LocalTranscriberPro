@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import tkinter as tk
+
 import customtkinter as ctk
 
 from src.meter import TapeMeter
@@ -11,9 +13,10 @@ from src.tooltip import ToolTip
 from src.transcript_search import TranscriptSearch
 from src.translation_ui import TranslationControls
 from src.ui_lifecycle import cancel_widget_timers
+from src.utils import format_timestamp
 from src.video_ui import VideoOptionsDialog
 
-BG, PANEL, ALT = "#08101F", "#111C32", "#16233D"
+BG, PANEL, ALT = "#08101F", "#101E30", "#1A3047"
 TEXT, MUTED, GREEN, BLUE, RED = "#F5F7FB", "#B2BFD2", "#5EE4B7", "#65A8FF", "#F06878"
 
 
@@ -62,6 +65,9 @@ class WorkspaceMixin:
         self._update_model_indicators()
         self._setup_dnd_target()
         self._build_blocking_overlay()
+        self.bind("<Control-b>", lambda _: self.bookmark_last())
+        self.bind("<Control-k>", lambda _: self.quick_actions())
+        self.bind("<Control-j>", lambda _: self.review_turns())
         self.bind("<Control-f>", lambda _event: self.transcript_search.show(), add=False)
         self.bind("<Control-comma>", lambda _event: self.open_workspace_settings(), add=False)
         for number, task in enumerate(("files", "universal", "conference", "dictation", "link"), 1):
@@ -76,19 +82,20 @@ class WorkspaceMixin:
         from src.gui import HelpDialog, HistoryDialog
 
         self.header_frame = ctk.CTkFrame(self, fg_color="transparent")
-        self.header_frame.grid(row=0, column=0, columnspan=2, sticky="ew", padx=20, pady=(10, 8))
+        self.header_frame.grid(row=0, column=0, columnspan=2, sticky="ew", padx=17, pady=(12, 12))
         self.header_frame.grid_columnconfigure(0, weight=1)
         brand = ctk.CTkFrame(self.header_frame, fg_color="transparent")
         brand.grid(row=0, column=0, sticky="w")
-        ctk.CTkLabel(
-            brand, text="Local Transcriber Pro", font=("Segoe UI", 21, "bold"), text_color=TEXT
-        ).pack(anchor="w")
-        self.workspace_context = ctk.CTkLabel(
-            brand, text=self.t("workspace_task_" + self.preset), font=("Segoe UI", 13), text_color=GREEN
-        )
-        self.workspace_context.pack(anchor="w")
+        self._wave_logo(brand, 38).pack(side="left", padx=(0, 10))
+        ctk.CTkLabel(brand, text="Local Transcriber Pro", font=("Segoe UI", 19, "bold"), text_color=TEXT).pack(side="left")
+        self.workspace_context = ctk.CTkLabel(brand, text="", font=("Segoe UI", 12, "bold"), text_color=GREEN)
+        self.workspace_context.pack(side="left", padx=12)
         controls = ctk.CTkFrame(self.header_frame, fg_color="transparent")
         controls.grid(row=0, column=1, sticky="e")
+        actions = ctk.CTkButton(controls, text=self.t("desk_more"), width=130, height=34,
+                                fg_color="#173733", text_color=GREEN, hover_color="#245147", command=self.quick_actions)
+        actions.pack(side="left", padx=4)
+        ToolTip(actions, self.t("desk_toolbar"))
         specs = (
             ("history_button", "history", lambda: HistoryDialog(self), 90),
             ("help_button", "help", lambda: HelpDialog(self), 60),
@@ -127,6 +134,15 @@ class WorkspaceMixin:
                 self.update_tooltip = tip
         self._refresh_update_badge()
 
+    @staticmethod
+    def _wave_logo(parent, size, bg=BG):
+        canvas = tk.Canvas(parent, width=size, height=size, bg=bg, highlightthickness=0)
+        for i, length in enumerate((0.18, 0.57, 0.88, 0.40, 0.69, 0.29)):
+            x = size * (i + 1) / 7
+            canvas.create_line(x, size * (1 - length) / 2, x, size * (1 + length) / 2,
+                               width=max(2, size // 11), fill=GREEN if i < 4 else BLUE, capstyle="round")
+        return canvas
+
     def _build_tasks(self):
         self.task_frame = ctk.CTkFrame(self.sidebar_body, fg_color="transparent")
         self.task_frame.grid(row=0, column=0, sticky="ew")
@@ -148,25 +164,25 @@ class WorkspaceMixin:
         for index, task in enumerate(("files", "universal", "conference", "dictation", "link"), 1):
             button = ctk.CTkButton(
                 self.task_frame,
-                text=self.t("workspace_task_" + task),
+                text=f" {index}    " + self.t("workspace_task_" + task),
                 anchor="w",
                 command=lambda value=task: self.select_preset(value),
-                height=38,
-                corner_radius=9,
-                font=("Segoe UI", 13, "bold"),
+                height=37,
+                corner_radius=8,
+                font=("Segoe UI", 12, "bold"),
             )
             button.grid(row=index, column=0, sticky="ew", pady=3, padx=3)
             ToolTip(button, self.t("task_" + task + "_help") + f"   Ctrl+{index}")
             self.task_buttons[task] = button
 
     def _build_simple_dashboard(self):
-        self.simple_panel = ctk.CTkFrame(self.sidebar_body, fg_color="transparent")
+        self.simple_panel = ctk.CTkFrame(self.sidebar_body, fg_color="#0B1726", corner_radius=10)
         self.simple_panel.grid(row=1, column=0, sticky="ew", pady=(15, 0))
         self.simple_panel.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(self.simple_panel, text=self.t("profile_label"), text_color=MUTED,
+        ctk.CTkLabel(self.simple_panel, text=self.t("workspace_step_model"), text_color=MUTED,
                      font=("Segoe UI", 11, "bold"), anchor="w").grid(row=0, column=0, sticky="ew", padx=6)
         self.simple_choices = ctk.CTkFrame(self.simple_panel, fg_color="transparent")
-        self.simple_choices.grid(row=1, column=0, sticky="ew", pady=6)
+        self.simple_choices.grid(row=1, column=0, sticky="ew", pady=6, padx=7)
         self.simple_choices.grid_columnconfigure(0, weight=1)
         self.quality_control = ctk.CTkOptionMenu(self.simple_choices,
             values=[self.t("quality_best"), self.t("quality_fast"), self.t("quality_coverage")], height=34,
@@ -183,8 +199,8 @@ class WorkspaceMixin:
         self.prepare_model_button.grid(row=2, column=0, sticky="ew", pady=(6, 0))
         ToolTip(self.prepare_model_button, self.t("model_prepare_help"))
         self.simple_auto_summary_label = ctk.CTkLabel(self.simple_panel, text="", text_color=GREEN,
-            wraplength=196, justify="left", anchor="w", font=("Segoe UI", 11))
-        self.simple_auto_summary_label.grid(row=2, column=0, sticky="ew", padx=5, pady=(6, 0))
+            wraplength=182, justify="left", anchor="w", font=("Segoe UI", 11))
+        self.simple_auto_summary_label.grid(row=2, column=0, sticky="ew", padx=9, pady=(4, 10))
 
     def _build_workspace_settings(self):
         from src.settings_ui import build_settings_window
@@ -330,9 +346,9 @@ class WorkspaceMixin:
         self.choose_button = ctk.CTkButton(
             self.file_controls,
             text=self.t("choose_files"),
-            height=38,
+            height=40,
             width=180,
-            fg_color="#3478BA",
+            fg_color=GREEN, text_color="#092921", hover_color="#8CF5CD", font=("Segoe UI", 14, "bold"),
             command=self.choose_files,
         )
         self.choose_button.grid(row=0, column=1, padx=(8, 0))
@@ -352,7 +368,7 @@ class WorkspaceMixin:
         self.microphone_combo.grid(row=0, column=0, sticky="ew", padx=(0, 8))
         ToolTip(self.microphone_combo, self.t("tip_microphone"))
         for name, key, command, color, state in (
-            ("record_button", "record", self.start_recording, "#B13B53", "normal"),
+            ("record_button", "record", self.start_recording, "#BF3853", "normal"),
             ("pause_button", "pause", self.toggle_pause, "#675128", "disabled"),
             ("stop_button", "stop", self.stop_recording, "#5A2939", "disabled"),
         ):
@@ -394,7 +410,8 @@ class WorkspaceMixin:
         self.url_entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
         self.url_entry.bind("<Return>", lambda _event: self.start_link())
         self.link_button = ctk.CTkButton(
-            self.link_controls, text=self.t("download_start"), width=190, height=38, command=self.start_link
+            self.link_controls, text=self.t("download_start"), width=190, height=38, command=self.start_link,
+            fg_color=GREEN, text_color="#092921", hover_color="#8CF5CD", font=("Segoe UI", 13, "bold")
         )
         self.link_button.grid(row=0, column=1)
         for column, key, command in (
@@ -423,30 +440,34 @@ class WorkspaceMixin:
         ctk.CTkLabel(toolbar, text=self.t("transcript"), font=("Segoe UI", 17, "bold")).grid(
             row=0, column=0, sticky="w"
         )
+        self.review_button = ctk.CTkButton(toolbar, text=self.t("desk_open"), command=self.review_turns, width=78,
+                                           height=30, fg_color="#204640", text_color=GREEN, hover_color="#285649")
+        self.review_button.grid(row=0, column=1, padx=3)
+        ToolTip(self.review_button, self.t("desk_help"))
         for index, key, command, tip in (
-            (1, "workspace_find", lambda: self.transcript_search.show(), "transcript_find_tip"),
-            (2, "copy", self.copy_transcript, "tip_copy"),
+            (2, "workspace_find", lambda: self.transcript_search.show(), "transcript_find_tip"),
+            (3, "copy", self.copy_transcript, "tip_copy"),
         ):
             button = ctk.CTkButton(toolbar, text=self.t(key), command=command, width=76, height=29, fg_color=ALT)
             button.grid(row=0, column=index, padx=3)
             ToolTip(button, self.t(tip))
         self.export_menu = ctk.CTkOptionMenu(
             toolbar,
-            values=[self.t("export_" + value) for value in ("txt", "srt", "vtt", "json", "csv")],
+            values=[self.t("export_" + value) for value in ("txt", "html", "srt", "vtt", "json", "csv")],
             command=self.export_selected,
-            width=140,
+            width=113, dynamic_resizing=False,
             height=29,
             fg_color="#238765",
             button_color="#238765",
         )
         self.export_menu.set(self.t("export"))
-        self.export_menu.grid(row=0, column=3, padx=3)
+        self.export_menu.grid(row=0, column=4, padx=3)
         self.transcript_more = ctk.CTkOptionMenu(
             toolbar, values=[self.t("vocabulary"), self.t("clear")], command=self._transcript_action,
-            width=88, height=29, fg_color=ALT, button_color=ALT,
+            width=78, dynamic_resizing=False, height=29, fg_color=ALT, button_color=ALT,
         )
         self.transcript_more.set(self.t("transcript_more"))
-        self.transcript_more.grid(row=0, column=4, padx=(3, 0))
+        self.transcript_more.grid(row=0, column=5, padx=(3, 0))
         ToolTip(self.transcript_more, self.t("transcript_more_tip"))
         self._build_conversation_toolbar(toolbar)
         read = self.transcript_voice_row = ctk.CTkFrame(self.output_card, fg_color="transparent")
@@ -464,6 +485,10 @@ class WorkspaceMixin:
                 width=120 if key == "speech_read" else 65,
                 fg_color=ALT,
             ).pack(side="left", padx=3)
+        self.latest_button = ctk.CTkButton(read, text=self.t("desk_live_jump"), height=27, width=95, fg_color=ALT,
+                                           command=lambda: self.textbox.see("end"))
+        self.latest_button.pack(side="right")
+        ToolTip(self.latest_button, self.t("desk_jump_tip"))
         self.preview_host = ctk.CTkFrame(self.output_card, fg_color="transparent", height=1)
         self.preview_host.grid(row=2, column=0, sticky="ew", padx=16)
         self.preview_host.grid_columnconfigure(0, weight=1)
@@ -477,13 +502,16 @@ class WorkspaceMixin:
             corner_radius=10,
             border_width=1,
             border_color="#243653",
+            padx=17, pady=13,
             font=("Segoe UI", 15),
             wrap="word",
         )
         self.textbox.grid(row=3, column=0, sticky="nsew", padx=14, pady=(7, 8))
         self._bind_click_speech(self.textbox)
+        self.textbox.bind("<Button-3>", self._transcript_context_menu)
         self.transcript_search = TranscriptSearch(self, self.textbox, self.search_host)
         self.empty_state = ctk.CTkFrame(self.textbox, fg_color="#0B1425")
+        self._wave_logo(self.empty_state, 50, "#0B1425").pack(pady=(0, 10))
         self.empty_title = ctk.CTkLabel(
             self.empty_state, text=self.t("transcript_empty"), font=("Segoe UI", 19, "bold")
         )
@@ -497,6 +525,11 @@ class WorkspaceMixin:
             font=("Segoe UI", 13),
         )
         self.empty_help.pack(pady=(0, 10))
+        from src.gui import HistoryDialog
+        self.empty_history = ctk.CTkButton(self.empty_state, text=self.t("desk_recent"), fg_color=ALT, height=32,
+                                            command=lambda: HistoryDialog(self))
+        self.empty_history.pack()
+        ToolTip(self.empty_history, self.t("tip_history"))
         progress = ctk.CTkFrame(self.output_card, fg_color="transparent")
         progress.grid(row=4, column=0, sticky="ew", padx=16, pady=(0, 5))
         progress.grid_columnconfigure(0, weight=1)
@@ -522,13 +555,15 @@ class WorkspaceMixin:
             fg_color="#5A2430",
         )
         self.cancel_button.grid(row=0, column=2)
+        self.cancel_button.grid_remove()
         self.progress_bar = ctk.CTkProgressBar(self.output_card, height=4, progress_color=GREEN, fg_color=ALT)
         self.progress_bar.grid(row=5, column=0, sticky="ew", padx=16, pady=(0, 10))
         self.progress_bar.set(0)
+        self.progress_bar.grid_remove()
         self._workbench_controls(self.tools_host)
         self.preview_host.grid_remove()
-        services = ctk.CTkFrame(self.sidebar_body, fg_color="transparent")
-        services.grid(row=4, column=0, sticky="ew", pady=(12, 6))
+        services = self.device_services = ctk.CTkFrame(self.sidebar_body, fg_color="transparent")
+        services.grid(row=5, column=0, sticky="ew", pady=(5, 6))
         services.grid_columnconfigure(0, weight=1)
         from src.gui import HardwareDialog, ModelManagerDialog
 
@@ -541,15 +576,28 @@ class WorkspaceMixin:
             button.grid(row=index, column=0, sticky="ew", pady=3)
             setattr(self, name, button)
         ToolTip(self.storage_button, self.t("storage_summary_tip"))
+        device_toggle = ctk.CTkButton(self.sidebar_body, text=self.t("desk_services") + "   ▾",
+                                      fg_color=ALT, height=30, command=self._toggle_services)
+        device_toggle.grid(row=4, column=0, sticky="ew", pady=(6, 0))
+        ToolTip(device_toggle, self.t("storage_summary_tip"))
+        services.grid_remove()
         self.workspace_badge = ctk.CTkLabel(
-            services,
+            self.sidebar_body,
             text=self.t("workspace_local"),
             text_color=GREEN,
             font=("Segoe UI", 10),
             wraplength=200,
             justify="left",
         )
-        self.workspace_badge.grid(row=3, column=0, pady=8, sticky="w")
+        self.workspace_badge.grid(row=6, column=0, pady=(14, 5), sticky="w", padx=5)
+
+    def _toggle_services(self):
+        if self.device_services.winfo_manager():
+            self.device_services.grid_remove()
+        else:
+            self.device_services.grid()
+            self.sidebar_body.update_idletasks()
+            self.sidebar_body._parent_canvas.yview_moveto(1.0)
 
     def _apply_mode_visibility(self):
         if self.reading_view:
@@ -572,7 +620,10 @@ class WorkspaceMixin:
     def _workspace_refresh(self):
         if not hasattr(self, "empty_state"):
             return
-        self.workspace_context.configure(text=self.t("workspace_task_" + self.preset))
+        self.workspace_context.configure(text=self.t("desk_private") if self.private_mode else self.t("workspace_task_" + self.preset))
+        self.empty_title.configure(text=self.t("desk_empty_" + self.preset))
+        self.empty_help.configure(text=self.t("action_" + self.preset))
+        self.review_button.configure(state="normal" if self.transcript_data else "disabled")
         ToolTip(self.source_card, self.t("action_"+self.preset), title=self.t("workspace_task_"+self.preset))
         self.source_quick_settings.grid_remove() if self.preset == "universal" else self.source_quick_settings.grid()
         live = self.preset in {"universal", "conference", "dictation"}
@@ -595,7 +646,12 @@ class WorkspaceMixin:
                          or self.busy or self.recorder.recording else "normal")
         self.simple_speaker_switch.configure(state=speaker_state)
         self.speaker_settings_switch.configure(state=speaker_state)
+        active = speaker_state == "normal" and self.speaker_var.get()
+        self.speaker_count_combo.configure(state="readonly" if active else "disabled")
+        count = self.settings.get("speaker_count", 0)
+        self.simple_speaker_switch.configure(text=self.t("voices_separate") + (f" · {count}" if active and count else ""))
         self._refresh_session_tools()
+        self._job_controls()
         self.simple_language_control.configure(
             state="disabled" if self.preset == "universal" or self.busy or self.recorder.recording else "readonly"
         )
@@ -611,11 +667,33 @@ class WorkspaceMixin:
         if hasattr(self, "transcript_search"):
             self.transcript_search.refresh()
 
+    def _job_controls(self):
+        active = self.busy or self.model_preloading
+        for widget in (self.cancel_button, self.progress_bar):
+            if active:
+                widget.grid()
+            else:
+                widget.grid_remove()
+
+    def _refresh_document_stats(self):
+        self.document_revision += 1
+        count = len(self.transcript_data)
+        seconds = self.transcript_data[-1].get("end", 0) if count else 0
+        self.document_stats.configure(text=self.t("desk_stats", count=count, time=format_timestamp(seconds, ".")[:8])
+                                      if count else "")
+        self.review_button.configure(state="normal" if count else "disabled")
+
     def _workspace_resize(self, event):
         if event.widget is not self or not hasattr(self, "source_card"):
             return
+        if hasattr(self, "workspace_context"):
+            compact = event.width < 1140 * self.header_frame._get_widget_scaling()
+            if compact and self.workspace_context.winfo_manager() and not self.private_mode:
+                self.workspace_context.pack_forget()
+            elif (not compact or self.private_mode) and not self.workspace_context.winfo_manager():
+                self.workspace_context.pack(side="left", padx=12)
         width = max(320, event.width - (70 if self.reading_view else 320))
-        for name in ("status_label", "pipeline_label", "live_preview_label", "conversation_legend"):
+        for name in ("status_label", "pipeline_label", "live_preview_label"):
             label = getattr(self, name, None)
             if label is not None and label.winfo_exists():
                 label.configure(wraplength=width)
@@ -635,7 +713,7 @@ class WorkspaceMixin:
     def _refresh_session_tools(self):
         buttons = getattr(self, "session_tool_buttons", {})
         expanded = self.settings.get("tools_expanded", False)
-        primary = {"audience", "typed_reply"} if self.preset == "universal" else {"review_turns"}
+        primary = {"audience", "typed_reply"} if self.preset == "universal" else {"privacy_controls"}
         for key, button in buttons.items():
             button.pack_forget()
             if expanded or key in primary:

@@ -1,4 +1,16 @@
-# Démarrer simplement / Getting started — 3.7.1
+# Démarrer simplement / Getting started — 4.0.0
+
+## Trouver, marquer et relire
+
+Choisissez votre source à gauche. **Actions** (`Ctrl+K`) recherche un outil. **Appareil et stockage** regroupe les modèles téléchargés, les dossiers et les informations sur le matériel. La ligne du modèle indique son état et le processeur choisi.
+
+Pendant une réunion, appuyez sur `Ctrl+B` après une phrase importante. **Réviser** (`Ctrl+J`) retrouve les **Repères**, les passages **À vérifier** ou un nom. Sélectionnez une ligne pour voir les langues ensemble, puis double-cliquez pour la modifier. **Imprimer / HTML** enregistre les seuls résultats filtrés. Ouvrez ce fichier localement pour l’imprimer ou le convertir en PDF. Il contient du texte en clair, y compris lors d’un export manuel depuis le mode confidentiel.
+
+Dans **Paramètres → Reconnaissance**, indiquez le nombre de locuteurs uniquement si vous le connaissez. Le même nombre s’applique à chaque fichier lorsque l’identification est activée. Pour retrouver une ancienne séance, saisissez quelques mots dans **Historique**.
+
+## Quick start
+
+Select a source on the left. Search for a tool with **Actions** (`Ctrl+K`). **Device & storage** groups downloaded models, storage locations and hardware details. Use `Ctrl+B` to bookmark the latest turn. Open **Review** (`Ctrl+J`) to search, check a flagged passage, rename a speaker or export the filtered results as printable HTML. Manual HTML exports are plain text documents even in private mode. **History** searches saved text on the device.
 
 ## M’aider à choisir
 

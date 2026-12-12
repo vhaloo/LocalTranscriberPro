@@ -60,6 +60,38 @@ class SessionRecord:
         )
 
 
+def search_sessions(records, query, cancel):
+    """Match across saved text in small chunks. No new copy of the corpus on disk."""
+    from src.desk import fold
+
+    terms = set(fold(query).split())
+    if not terms:
+        return records
+    matches = []
+    for record in records:
+        if cancel.is_set():
+            break
+        info = fold(f"{record.title} {record.created_at} {record.task} {record.model} {record.preview}")
+        missing = {term for term in terms if term not in info}
+        if missing:
+            path = Path(record.text_path)
+            if path.suffix.lower() != ".txt":
+                continue
+            try:
+                with path.open(encoding="utf-8-sig", errors="replace") as stream:
+                    carry = ""
+                    while missing and not cancel.is_set() and (chunk := stream.read(32768)):
+                        text = carry + fold(chunk)
+                        missing = {term for term in missing if term not in text}
+                        if missing:
+                            carry = text[-max(map(len, missing)):]
+            except (OSError, ValueError):
+                continue
+        if not missing:
+            matches.append(record)
+    return matches
+
+
 class HistoryStore:
     def __init__(self, database_path: Path | None = None):
         data_dir = Path(user_data_dir("LocalTranscriberPro", "Vhaloo"))

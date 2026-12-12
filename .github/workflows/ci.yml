@@ -41,6 +41,9 @@ jobs:
       - name: Exercise workspace on a virtual display
         if: runner.os == 'Linux'
         run: xvfb-run -a -s "-screen 0 1920x1200x24" python scripts/qa_workspace.py
+      - name: Exercise review, history, speaker edits and print export
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" python scripts/qa_studio.py
       - name: Exercise quiet updates on a virtual display
         if: runner.os == 'Linux'
         run: xvfb-run -a -s "-screen 0 1920x1200x24" python scripts/qa_updates35.py

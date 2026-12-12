@@ -76,6 +76,8 @@ class Diarizer:
             else:
                 begin = left + (span - width) // 2
                 crops.append((begin + width, begin, index))
+        if not crops:
+            return []
         crops.sort()
 
         samples = []
@@ -157,15 +159,21 @@ class Diarizer:
         names = list(centroids)
         reference = np.stack(list(centroids.values()))
         votes = defaultdict(set)
-        for index, length, vector in samples:
+        # Bound the score matrix for long meetings and avoid allocating a
+        # second score array for every speaker comparison.
+        for offset in range(0, len(samples), 128):
             check_cancelled(cancel_event)
-            scores = reference @ vector
-            best = int(np.argmax(scores))
-            score = float(scores[best])
-            runner_up = float(np.max(np.delete(scores, best))) if len(scores) > 1 else -1.0
-            cutoff = 0.53 if length < ANCHOR_CROP else 0.46
-            if score >= cutoff and score - runner_up >= 0.10:
-                votes[index].add(names[best])
+            batch = samples[offset:offset + 128]
+            scores = np.stack([vector for _, _, vector in batch]) @ reference.T
+            winners = scores.argmax(axis=1)
+            positions = np.arange(len(batch))
+            highest = scores[positions, winners]
+            scores[positions, winners] = -2
+            second = scores.max(axis=1)
+            for row, (index, length, _) in enumerate(batch):
+                cutoff = 0.53 if length < ANCHOR_CROP else 0.46
+                if highest[row] >= cutoff and highest[row] - second[row] >= 0.10:
+                    votes[index].add(names[int(winners[row])])
         return {index: next(iter(labels)) for index, labels in votes.items() if len(labels) == 1}
 
     def process(self, audio_path, segments, num_speakers=None, callback=None, cancel_event=None, *, allow_download=True):
@@ -190,10 +198,16 @@ class Diarizer:
             self.last_warning = "diarization_unavailable"
             return result
         labels = {}
+        used = {item.get("speaker") for item in result if item.get("speaker")}
+        next_label = 1
         for index in sorted(assignments, key=lambda index: float(result[index]["start"])):
             cluster = assignments[index]
-            labels.setdefault(cluster, len(labels) + 1)
-            result[index]["speaker"] = f"Speaker {labels[cluster]}"
+            if cluster not in labels:
+                while f"Speaker {next_label}" in used:
+                    next_label += 1
+                labels[cluster] = f"Speaker {next_label}"
+                next_label += 1
+            result[index]["speaker"] = labels[cluster]
             result[index].pop("speaker_warning", None)
         if len(assignments) < len(pending):
             self.last_warning = "diarization_partial" if assignments else "diarization_uncertain"

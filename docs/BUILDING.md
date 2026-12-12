@@ -46,7 +46,7 @@ The experimental 3.2.0 packages target x86-64 and are built on Ubuntu 24.04 with
 2. Capture the real English interface with demonstration data. Save the images under `docs/images`, list each in the README and record `ui_language: en`, the version and SHA-256 in `current-release.json`.
 3. Run `scripts/check_release_docs.py`, `scripts/generate_language_readme.py --check`, Ruff and tests. CI rejects stale versions, download links, language inventories, documentation or screenshot metadata.
 4. Build the native package, run `scripts/verify_frozen_source.py` and `scripts/validate_frozen.py`, then test installation/upgrade/relaunch and data preservation on the target OS. Keep reports and a rollback checkpoint.
-5. Create an annotated `v3.x.y` tag. The desktop workflow builds native packages and tests frozen CPU ASR plus bundled voices; it creates a **draft** release with checksums. It preserves an existing verified release rather than overwriting its assets.
+5. Create an annotated `v4.x.y` tag. The desktop workflow builds native packages and tests frozen CPU ASR plus bundled voices; it creates a **draft** release with checksums. It preserves an existing verified release rather than overwriting its assets.
 6. Publish stable platform assets after installation and runtime verification. An explicitly authorized experimental platform distribution may be published earlier with `experimental` filenames/labels, architecture, checksums and precise validation limits. Before making a release latest, check exact filenames and hashes, README screenshots and updater discovery. Windows 3.2.0 remains stable; macOS/Linux 3.2.0 are experimental and physical installation validation is not claimed.
 
 `experimental-package-check.yml` can check successful desktop-build artifacts directly: mount and verify the final Mac DMG/signature, extract the Linux AppImage, compare its executable to the portable archive, verify packaged source/catalogues and run offline CPU ASR plus bundled voices. These checks improve experimental release confidence without claiming GUI, microphone, GPU or physical installation validation.
@@ -76,7 +76,7 @@ The updater requires the exact asset name `LocalTranscriberPro-X.Y.Z-Windows-x64
 After native checks, `experimental-package-check.yml` can inspect Mac/Linux containers and attach all five exact package artifacts to an existing empty draft, using their completed run IDs. It verifies sizes and hashes before and after upload and will not replace a conflicting asset or publish the draft. Download the resulting exact packages, verify them against `SHA256SUMS.txt`, then run:
 
 ```text
-python scripts/sign_release.py VERIFIED_PACKAGE_FOLDER --key PRIVATE_KEY_PATH --version 3.7.1
+python scripts/sign_release.py VERIFIED_PACKAGE_FOLDER --key PRIVATE_KEY_PATH --version 4.0.0
 ```
 
 The raw 32-byte Ed25519 private key must remain outside Git, logs, artifacts and packaged files. The verifier's public key must match that key before building. Upload only the resulting public manifest and signature, with the matching checksum manifest. Do not regenerate a key during a retry. Check all published asset bytes against the signed manifest after publication. Independent update signatures do not supply Authenticode or Apple notarization; those need separately provisioned certificates.
@@ -95,6 +95,10 @@ Before release, compare `catalogue_budget()` and the installer/README estimates 
 ## Workspace regression checks (3.4)
 
 Run `python scripts/qa_workspace.py` with isolated data and no model/microphone load; Linux CI uses Xvfb. It checks all tasks at 1320×990 and 1024×768, settings, literal/bounded/Arabic search, reading restoration and language rebuild with the audience open. Also retain `qa_click_speech.py`, `qa_conversation33.py` and the original GUI self-check. Native source and installed-runtime checks complement these UI tests. Keep at most the three most recent verified local versions after a successful upgrade; never prune the active runtime, model caches or current user data.
+
+## Review and history checks in 4.0
+
+Run `xvfb-run -a -s "-screen 0 1920x1200x24" python scripts/qa_studio.py` on Linux. The command exercises the desktop with temporary profiles, sample turns and simulated audio hardware. To refresh the public images, use an isolated Xvfb display with `LTP_ISOLATED_DISPLAY=1`, an English locale and `--capture artifacts/gallery`. Review the ten windows for private information and update the file digests in `docs/images/current-release.json` before publication.
 
 ## Guided setup and settings regression checks (3.7)
 

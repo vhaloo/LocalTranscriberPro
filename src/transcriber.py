@@ -152,7 +152,7 @@ class TranscriberEngine:
                     extra = {"allow_cpu_virtual_memory": True} if status.memory_mode == "virtual" else {}
                     self.translator.load(self.hardware, allow_download=not options.offline, cancel_event=options.cancel_event, **extra)
                 except TranslationResourceError:
-                    if self._normalize_device(device_mode) not in {"auto", "cpu"} or model_id not in {AUTO_MODEL_ID, AUTO_MULTILINGUAL_MODEL_ID}:
+                    if self._normalize_device(device_mode) not in {"auto", "cpu"} or status.memory_mode == "virtual":
                         raise
                     # Keep the selected speech checkpoint. Paging the same
                     # translator avoids downloading a second ASR after MT
@@ -161,7 +161,8 @@ class TranscriberEngine:
                         status_callback("cpu_virtual", "MADLAD-400", "cpu")
                     self.translator.load(self.hardware, allow_download=not options.offline,
                                          cancel_event=options.cancel_event, allow_cpu_virtual_memory=True)
-                    status.fallback_reason = ";".join(filter(None, (status.fallback_reason, "translation_cpu_paging")))
+                    if "translation_cpu_paging" not in status.fallback_reason:
+                        status.fallback_reason = ";".join(filter(None, (status.fallback_reason, "translation_cpu_paging")))
             else:
                 self.translator.unload()
             if options and options.overlap_separation and getattr(self, "_cpu_worker", None) is None:
@@ -202,6 +203,8 @@ class TranscriberEngine:
                 model_id, device_mode, self.cached_model_ids(), options.language, options.task
             )
             if selection is None:
+                logging.info("GPU warm-up deferred: %.2f GiB free VRAM, %.2f GiB host headroom",
+                             self.hardware.gpu_vram_free_gb or 0, self.hardware.effective_available_ram_gb)
                 return None
             try:
                 status = self._load_model_unlocked(
@@ -313,7 +316,7 @@ class TranscriberEngine:
                 self.model = True
         else:
             backend = "faster-whisper"
-            compute = self.hardware.compute_type(target_device)
+            compute = self.hardware.compute_type(target_device, requested_model)
             if (
                 self.model_name != requested_model
                 or self.backend != backend
@@ -334,7 +337,7 @@ class TranscriberEngine:
                 loaded = False
                 for attempt_model, attempt_device in attempts:
                     check_cancelled(options.cancel_event if options else None)
-                    attempt_compute = self.hardware.compute_type(attempt_device)
+                    attempt_compute = self.hardware.compute_type(attempt_device, attempt_model)
                     report("engine_start", attempt_model, attempt_device)
                     try:
                         from faster_whisper import WhisperModel

@@ -160,6 +160,10 @@ def build_recognition_settings(app):
         app.overlap_var = ctk.BooleanVar(value=app.settings.get("overlap_separation", False))
     app.speaker_settings_switch = check(capture, app, "speaker_detection", "tip_speakers",
                                         app.speaker_var, app._speaker_detection_changed)
+    counts = [app.t("desk_count_auto"), *(str(n) for n in range(1, 13))]
+    app.speaker_count_combo = option(capture, app, "desk_count_label", "desk_count_help", counts,
+                                     counts[app.settings.get("speaker_count", 0)],
+                                     lambda value: app._speaker_count_changed(counts.index(value)))
     check(capture, app, "vad", "tip_vad", app.vad_var, app.persist_settings)
     check(capture, app, "cleanup", "tip_cleanup", app.cleanup_var, app.persist_settings)
     check(capture, app, "overlap_toggle", "tip_overlap", app.overlap_var, app._overlap_changed)
