@@ -28,7 +28,24 @@ With network access blocked, an 18.18-second French and Arabic fixture produced 
 
 Three different voice samples repeated in the same order produced the expected three recurring labels on six supplied time intervals. Automatic and specified speaker counts were exercised. This controlled check does not cover speaker identification in noisy rooms or overlapping speech.
 
+<a id="installed-app"></a>
+## Installed Windows application
+
+The distributed 4.0.1 NVIDIA installer was installed locally. The executable matched the Windows build tested by GitHub. The installed application ran the following checks offline with automatic model selection and Whisper large-v3 on CUDA.
+
+| Synthetic test | Observed output |
+|---|---|
+| Three English voices, two turns each | All six turns transcribed. Automatic speaker labels followed 1, 2, 3, 1, 2, 3. |
+| One file alternating French, English and Bengali, two turns each | The recognizer selected French for the file and returned only three turns. Only those three turns reached the speaker analysis stage. |
+| French speech, Arabic translation and English third line | The Arabic and English lines were present. Both the recognizer and MADLAD 3B ran on CUDA. |
+| 32 seconds of silence | Zero segments. |
+| Local French and English speech synthesis | Both voices generated non-silent audio. |
+
+File-level language detection can miss speech after a language switch. Choosing a known number of speakers cannot recover missing text. Review the original audio before relying on a transcript. The separate live conversation test above detects languages across turns.
+
 ## Packages
+
+[Desktop build 48936749030](https://github.com/vhaloo/LocalTranscriberPro/actions/runs/48936749030) and [package checks 48937779864](https://github.com/vhaloo/LocalTranscriberPro/actions/runs/48937779864) completed successfully. Across four builds and four final package checks, all 48 runtime diagnostics passed. Each final application matched 70 Python modules and five data catalogues in the release source.
 
 The [desktop workflow](../.github/workflows/desktop-build.yml) checks the source, freezes each application and exercises both Windows installers. The [experimental checks](../.github/workflows/experimental-package-check.yml) mount the macOS image and extract each Linux distribution. Verify the five checksums against the signed manifest on the [release page](https://github.com/vhaloo/LocalTranscriberPro/releases/tag/v4.0.1).
 

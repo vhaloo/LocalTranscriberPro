@@ -10,6 +10,8 @@
 
 Transcribe a meeting, work through a batch of audio or video files, or hold a conversation in two languages with an optional third translation. Speech recognition, translation, speaker analysis and reading aloud run on your computer. You can use prepared models offline without an account or API key. Internet access is used for requested downloads and enabled update checks.
 
+**Switching languages?** Choose Universal mode for live bilingual speech. When importing a recording, Whisper can choose one language for the entire file and skip turns in other languages. Split the file at language changes when possible and compare the result with the recording. [See the six-turn checks](docs/VALIDATION_4.0.md#installed-app).
+
 ## New in 4.0.1 / Nouveautés
 
 **Keep your place.** The five numbered workspaces put source controls above the transcript. The model panel shows whether the model needs downloading, is stored locally or is loaded. A compact microphone meter shows level and peak. Use **Latest** to return to incoming speech after scrolling back.
@@ -275,6 +277,8 @@ The current application starts from `main.py`; native builds use `packaging/Loca
 **Paquets expérimentaux 4.0.1 :** [Mac Apple Silicon](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-macOS-arm64-experimental.dmg), [Linux x86-64 AppImage](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-Linux-x86_64-experimental.AppImage) et [archive Linux](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-Linux-x86_64-experimental.tar.gz). La reconnaissance CPU et les voix livrées passent les contrôles automatisés natifs ; installation réelle, microphone et accélération GPU restent à valider. macOS 15 et Ubuntu 24.04 servent de référence. Le Mac Intel n'est pas couvert, et le paquet Mac n'est pas notarisé par Apple. [Guide d'installation et limites](docs/EXPERIMENTAL_DESKTOP_4.0.md).
 
 Choisissez votre langue, lancez l'enregistrement et parlez chacun votre tour. L'original apparaît en blanc, la traduction juste dessous en vert. Deux langues détectées avec suffisamment de confiance forment automatiquement une paire : chaque interlocuteur est traduit vers l'autre. Vous pouvez fixer l'autre langue et ajouter une troisième traduction en bleu. Les menus permettent une recherche par nom ou code de langue.
+
+**Plusieurs langues dans un fichier ?** Pour un échange bilingue en direct, choisissez le mode Universel. À l’importation, Whisper peut retenir une seule langue pour tout le fichier et omettre des interventions dans les autres langues. Si possible, découpez le fichier aux changements de langue et comparez le texte avec le son. [Essais sur six interventions](docs/VALIDATION_4.0.md#installed-app).
 
 **A− / A+** règlent la taille du texte de 14 à 48 ; **F11** agrandit la lecture sur l'écran courant et **Échap** revient à l'interface. Les indicateurs montrent l'écoute, le découpage après une pause, la transcription, la traduction et le nombre de fragments en attente. L'original s'affiche avant la fin de la traduction.
 
