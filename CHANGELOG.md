@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.1.0
+
+- Detect the spoken language after pauses in Whisper files and imported videos. Keep each passage's confidence, word times, speaker and translation direction. A single language can still be selected or detected per file.
+- Decode long audio with bounded buffers, show the latest recognition preview and weight batch progress by source duration. Keep later timestamps separate even if writing an earlier export fails.
+- Navigate a review timeline by language and speaker. Jump to matching speech, export one text column or a filtered spreadsheet and optionally replace speaker labels with numbers.
+- Seek directly to a saved passage when possible. Re-run the loaded recognizer offline, compare its suggestion before saving and correct individual translations, including the third line.
+- Keep existing preferences, history and models. Add tests for mixed recordings, boundaries, playback, translation edits and selective export.
+
 ## 4.0.1
 
 - Kept MADLAD 3B on compatible GPUs when the CPU memory budget is tight. Measure free VRAM after loading speech recognition and avoid an unsafe CPU retry if GPU initialization fails.

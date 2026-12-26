@@ -39,6 +39,7 @@ def model_files(path):
 
 def test_download_only_the_requested_checkpoint_without_inference(tmp_path, monkeypatch):
     selected = store(tmp_path)
+    monkeypatch.setattr("src.model_store.available_bytes", lambda *_: 8 * 1024**3)
     calls = []
     def download(model, **options):
         calls.append((model, options))

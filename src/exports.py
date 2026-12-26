@@ -12,6 +12,12 @@ from src.transcript_format import TranscriptFormat, format_transcript
 from src.utils import atomic_write_text, create_srt_content, create_vtt_content
 
 
+def spreadsheet_cell(value):
+    if isinstance(value, str) and value.lstrip(" \t\n\r\ufeff").startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
 def write_export(path: Path, segments: list[dict[str, Any]], options: TranscriptFormat | None = None,
                  text_override: str | None = None) -> None:
     suffix = path.suffix.lower()
@@ -35,8 +41,7 @@ def write_export(path: Path, segments: list[dict[str, Any]], options: Transcript
             # Prevent text from being interpreted as a formula by spreadsheet
             # software; the structured JSON keeps the unmodified original.
             row = [item.get(field, "" if field not in {"start", "end"} else 0) for field in fields]
-            writer.writerow(["'" + value if isinstance(value, str) and value.startswith(("=", "+", "-", "@")) else value
-                             for value in row])
+            writer.writerow([spreadsheet_cell(value) for value in row])
         content, encoding = buffer.getvalue(), "utf-8-sig"
     else:
         raise ValueError(f"Unsupported transcript export: {suffix}")

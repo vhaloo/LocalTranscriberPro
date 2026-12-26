@@ -185,7 +185,7 @@ class WorkbenchMixin(DeskMixin):
         target = next((item for item in self.transcript_data if item["segment_id"] == key), None)
         if target is None:
             return
-        dialog = self._tool_dialog(self.t("review_turns"), 900, 745)
+        dialog = self._tool_dialog(self.t("review_turns"), 900, 690 if target.get("third_language") else 610)
         dialog.grab_set()
         dialog.t = self.t
         dialog.configure(fg_color="#08101F")
@@ -194,15 +194,18 @@ class WorkbenchMixin(DeskMixin):
                    for index, item in enumerate(self.transcript_data) if item is target}
         selected = {"id": next(iter(choices.values()))}
         history = ctk.CTkLabel(dialog, text="", text_color="#9AA8BE")
-        source = ctk.CTkTextbox(dialog, height=90, font=("Segoe UI", 18), wrap="word")
+        field_style = dict(height=76, font=("Segoe UI", 17), wrap="word", fg_color="#14243A",
+                           border_width=1, border_color="#26405A", corner_radius=9)
+        source = ctk.CTkTextbox(dialog, text_color="#F5F7FB", **field_style)
         source_preview = ctk.CTkLabel(dialog, text="", font=("Segoe UI", 18), wraplength=830,
                                      anchor="e", justify="right", text_color="#9AA8BE")
-        translated = ctk.CTkTextbox(dialog, height=90, font=("Segoe UI", 18), wrap="word")
-        speaker = ctk.CTkEntry(dialog, placeholder_text=self.t("review_speaker"))
+        translated = ctk.CTkTextbox(dialog, text_color="#68E3C0", **field_style)
+        third = ctk.CTkTextbox(dialog, text_color="#8DBDFF", **field_style) if target.get("third_language") else None
+        speaker = ctk.CTkEntry(dialog, fg_color="#14243A", placeholder_text=self.t("review_speaker"))
         language_row = ctk.CTkFrame(dialog, fg_color="transparent")
         language_row.grid_columnconfigure((0, 1), weight=1)
-        code = ctk.CTkButton(language_row, text="", width=350)
-        destination = ctk.CTkButton(language_row, text="", width=350)
+        code = ctk.CTkButton(language_row, fg_color="#21425D", text="", width=350)
+        destination = ctk.CTkButton(language_row, fg_color="#20584F", text="", width=350)
         code.grid(row=0, column=0, sticky="ew", padx=(0, 5))
         destination.grid(row=0, column=1, sticky="ew", padx=(5, 0))
         def choose_source_language(value):
@@ -211,7 +214,7 @@ class WorkbenchMixin(DeskMixin):
         code.configure(command=lambda: LanguagePickerDialog(dialog, selected.get("language"), choose_source_language))
         def choose_destination(value):
             selected["target"] = value
-            destination.configure(text=language_label(value, self.t.language) if value else "—")
+            destination.configure(text=language_label(value, self.t.language) if value else self.t("review_add_target"))
         destination.configure(command=lambda: LanguagePickerDialog(dialog, selected.get("target"), choose_destination))
         def current():
             return next((item for item in self.transcript_data if item.get("segment_id") == selected["id"]), None)
@@ -221,20 +224,80 @@ class WorkbenchMixin(DeskMixin):
             for widget, text in ((source, item.get("source_text", item.get("text", ""))), (translated, item.get("text", "") if "source_text" in item else "")):
                 widget.delete("1.0", "end")
                 widget.insert("1.0", text)
+            if third is not None:
+                third.delete("1.0", "end")
+                third.insert("1.0", item.get("third_text", ""))
             speaker.delete(0, "end")
             speaker.insert(0, item.get("speaker", ""))
             choose_source_language(item.get("source_language", item.get("language", "und")))
             choose_destination(item.get("target_language"))
             history.configure(text=self.t("review_history", count=len(item.get("revisions", []))))
-            source_preview.configure(text=display_line(source.get("1.0", "end-1c")[:70])[0])
+            update_preview()
         caption = next(iter(choices))
         ctk.CTkLabel(dialog, text=caption[:72], text_color="#68E3C0", anchor="w").pack(fill="x", padx=20)
-        ctk.CTkLabel(dialog, text=self.t("review_source")).pack(anchor="w", padx=20)
+        source_head = ctk.CTkFrame(dialog, fg_color="transparent")
+        source_head.pack(fill="x", padx=20)
+        ctk.CTkLabel(source_head, text=self.t("review_source")).pack(side="left")
+        retry_cancel = threading.Event()
+
+        def retry():
+            from src.audio_excerpt import retry_turn
+
+            item = current()
+            if not item or self.busy or self.recorder.recording:
+                return
+            original = source.get("1.0", "end-1c")
+            language = selected.get("language")
+            retry_button.configure(state="disabled", text=self.t("retry_busy"))
+
+            def recognize():
+                try:
+                    return retry_turn(self.engine, item, language, retry_cancel)
+                except Exception:
+                    return "retry_failed", ""
+
+            def suggest(value):
+                if retry_cancel.is_set() or not dialog.winfo_exists():
+                    return
+                retry_button.configure(state="normal", text=self.t("retry_turn"))
+                if (not current() or original != source.get("1.0", "end-1c")
+                        or selected.get("language") != language):
+                    history.configure(text=self.t("retry_changed"))
+                    return
+                error, proposal = value
+                if error or proposal == original.strip():
+                    history.configure(text=self.t(error or "retry_same"))
+                    return
+                if messagebox.askyesno(self.t("retry_turn"), self.t("retry_proposal", text=proposal), parent=dialog):
+                    source.delete("1.0", "end")
+                    source.insert("1.0", proposal)
+                    update_preview()
+                    history.configure(text=self.t("retry_save"))
+
+            self._workbench_job(recognize, suggest)
+
+        retry_button = ctk.CTkButton(source_head, text=self.t("retry_turn"), command=retry,
+                                     fg_color="#20584F", height=28, state="normal" if (
+                                         target.get("audio_path") and not self.busy and not self.recorder.recording
+                                     ) else "disabled")
+        retry_button.pack(side="right")
+        ToolTip(retry_button, self.t("retry_help"))
+        dialog.bind("<Destroy>", lambda event: retry_cancel.set() if event.widget is dialog else None, add="+")
         source.pack(fill="x", padx=20, pady=4)
-        source_preview.pack(fill="x", padx=20, pady=4)
-        source.bind("<KeyRelease>", lambda _: source_preview.configure(text=display_line(source.get("1.0", "end-1c")[:70])[0]))
+        def update_preview(*_):
+            value, rtl = display_line(source.get("1.0", "end-1c")[:70])
+            source_preview.configure(text=value if rtl else "")
+            if rtl and not source_preview.winfo_manager():
+                source_preview.pack(after=source, fill="x", padx=20, pady=2)
+            elif not rtl:
+                source_preview.pack_forget()
+        source.bind("<KeyRelease>", update_preview)
         ctk.CTkLabel(dialog, text=self.t("review_translation")).pack(anchor="w", padx=20)
         translated.pack(fill="x", padx=20, pady=4)
+        if third is not None:
+            ctk.CTkLabel(dialog, text=self.t("review_third") + "  ·  " +
+                         language_label(target["third_language"], self.t.language)).pack(anchor="w", padx=20)
+            third.pack(fill="x", padx=20, pady=4)
         ctk.CTkLabel(dialog, text=self.t("review_speaker")).pack(anchor="w", padx=20)
         speaker.pack(fill="x", padx=20, pady=5)
         language_row.pack(fill="x", padx=20, pady=5)
@@ -245,15 +308,22 @@ class WorkbenchMixin(DeskMixin):
                 return
             source_value = source.get("1.0", "end-1c")
             translated_value = translated.get("1.0", "end-1c")
+            if not selected.get("target") and (retranslate or translated_value.strip()):
+                history.configure(text=self.t("review_add_target"))
+                return
+            third_value = third.get("1.0", "end-1c") if third is not None else None
             try:
                 corrected = review_values(item, source_value, translated_value, normalize_language(selected.get("language")),
-                                          speaker.get(), selected.get("target"), retranslate)
+                                          speaker.get(), selected.get("target"), retranslate, third_text=third_value)
             except ValueError as error:
                 messagebox.showerror(self.t("error"), str(error), parent=dialog)
                 return
             self._apply_review(corrected)
             translated.delete("1.0", "end")
             translated.insert("1.0", corrected.get("text", "") if "source_text" in corrected else "")
+            if third is not None:
+                third.delete("1.0", "end")
+                third.insert("1.0", corrected.get("third_text", ""))
             if retranslate:
                 def operation():
                     with self.engine._load_lock:
@@ -264,13 +334,14 @@ class WorkbenchMixin(DeskMixin):
                     self._apply_retranslation(result)
                     if (dialog.winfo_exists() and selected["id"] == result.get("segment_id")
                             and source.get("1.0", "end-1c").strip() == source_value.strip()
+                            and (third is None or third.get("1.0", "end-1c") == corrected.get("third_text", ""))
                             and translated.get("1.0", "end-1c") == corrected.get("text", "")):
                         load(caption)
                 self._workbench_job(operation, finished)
             history.configure(text=self.t("review_history", count=len(corrected.get("revisions", []))))
         buttons = ctk.CTkFrame(dialog, fg_color="transparent")
         buttons.pack(fill="x", padx=20, pady=10)
-        ctk.CTkButton(buttons, text=self.t("save"), command=commit).pack(side="left", padx=5)
+        ctk.CTkButton(buttons, text=self.t("save"), fg_color="#68E3C0", text_color="#05261D", command=commit).pack(side="left", padx=5)
         ctk.CTkButton(buttons, text=self.t("review_retranslate"), command=lambda: commit(True)).pack(side="left", padx=5)
         ctk.CTkButton(buttons, text=self.t("review_audio"), command=lambda: self.replay_segment(current())).pack(side="left", padx=5)
         ctk.CTkButton(buttons, text=self.t("review_show_history"), command=lambda: messagebox.showinfo(self.t("review_show_history"), json.dumps(current().get("revisions", []), ensure_ascii=False, indent=2), parent=dialog)).pack(side="left", padx=5)
@@ -330,22 +401,16 @@ class WorkbenchMixin(DeskMixin):
             return
         start, end = float(item.get("audio_start", item.get("start", 0))), float(item.get("audio_end", item.get("end", 0)))
         def operation(cancel):
-            import numpy as np
             import sounddevice as sd
 
-            from src.media import iter_audio_chunks
-            chunks, offset = [], 0.0
-            for offset, chunk in iter_audio_chunks(path, 10):
-                if cancel.is_set():
-                    return
-                finish = offset + len(chunk) / 16000
-                if finish > start and offset < end:
-                    chunks.append(chunk[max(0, round((start - offset) * 16000)):min(len(chunk), round((end - offset) * 16000))])
-                offset = finish
-                if offset >= end:
-                    break
-            if chunks:
-                sd.play(np.concatenate(chunks), 16000)
+            from src.audio_excerpt import read_excerpt
+            from src.jobs import JobCancelled
+            try:
+                audio = read_excerpt(path, start, end, cancel)
+            except JobCancelled:
+                return
+            if len(audio) and not cancel.is_set():
+                sd.play(audio, 16000)
                 while sd.get_stream().active:
                     if cancel.wait(0.1):
                         sd.stop()

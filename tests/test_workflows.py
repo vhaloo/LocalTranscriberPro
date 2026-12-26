@@ -196,7 +196,7 @@ def test_batch_continues_after_corrupt_audio_and_keeps_completed_exports(tmp_pat
 
     from src.gui import TranscriberApp
 
-    appended, completed = [], []
+    appended, completed, previews = [], [], []
     def transcribe(filepath, *_args, **_kwargs):
         if filepath == "corrupt.wav":
             raise ValueError("Corrupt audio")
@@ -216,6 +216,7 @@ def test_batch_continues_after_corrupt_audio_and_keeps_completed_exports(tmp_pat
         transcribe_options=lambda *_args: None, transcript_data=[], cancel_event=threading.Event(),
         _set_progress=lambda *_args: None, _prepare_segments=lambda segments, _: segments,
         _append_segments=appended.extend, save_result_bundle=save,
+        _show_live_preview=previews.append,
         estimator=SimpleNamespace(observe=lambda *_args: None),
         _finish_batch=lambda *args: completed.append(args), _fail_job=lambda error: pytest.fail(str(error)),
     )
@@ -223,6 +224,7 @@ def test_batch_continues_after_corrupt_audio_and_keeps_completed_exports(tmp_pat
                                  {"model": "tiny", "device": "cpu", "cleanup": False,
                                   "speaker": False, "smart_subtitles": False})
     assert completed[0][2:] == (2, ["corrupt.wav"])
+    assert previews == ["", "", ""]
     assert appended[1]["start"] == 3
     assert (tmp_path / "first.json").is_file() and (tmp_path / "last.srt").is_file()
     assert not (tmp_path / "corrupt.txt").exists()

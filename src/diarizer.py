@@ -34,6 +34,10 @@ class Diarizer:
         if not self.enabled:
             return False
         try:
+            # Small voice crops lose throughput when a busy desktop runs a
+            # full pool on every core. Respect any smaller user limit.
+            import torch
+            torch.set_num_threads(min(torch.get_num_threads(), 4))
             # Keeping SpeechBrain lazy avoids early imports of torch distributed.
             from speechbrain.inference.speaker import EncoderClassifier
             from speechbrain.utils.fetching import FetchConfig, LocalStrategy

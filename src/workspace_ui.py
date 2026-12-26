@@ -331,9 +331,14 @@ class WorkspaceMixin:
                                                if code == self.selected_language), next(iter(self.simple_language_map))))
         self.simple_language_control.grid(row=0, column=1, sticky="ew")
         ToolTip(self.simple_language_control, self.t("source_language_help"), title=self.t("spoken_language"))
+        self.turn_mode = ctk.CTkSwitch(
+            self.source_quick_settings, text=self.t("turn_mode"), width=139,
+            progress_color="#2A806D", font=("Segoe UI", 12), command=self._toggle_file_turns)
+        self.turn_mode.grid(row=0, column=2, padx=(12, 0))
+        ToolTip(self.turn_mode, self.t("turn_mode_help"))
         self.simple_speaker_switch = ctk.CTkSwitch(self.source_quick_settings, text=self.t("voices_separate"),
             variable=self.speaker_var, command=self._speaker_detection_changed, font=("Segoe UI", 11), width=150)
-        self.simple_speaker_switch.grid(row=0, column=2, padx=(14, 0))
+        self.simple_speaker_switch.grid(row=0, column=3, padx=(14, 0))
         ToolTip(self.simple_speaker_switch, self.t("tip_speakers"))
         self.file_controls = ctk.CTkFrame(self.source_card, fg_color="transparent")
         self.file_controls.grid(row=1, column=0, sticky="ew", padx=18, pady=(12, 9))
@@ -617,6 +622,36 @@ class WorkspaceMixin:
             card.grid() if self.ui_mode == "advanced" else card.grid_remove()
         self._workspace_refresh()
 
+    def _toggle_file_turns(self):
+        enabled = bool(self.turn_mode.get())
+        self.settings.set("file_language_by_turn", enabled, save=True)
+        self._set_status(self.t("turn_on" if enabled else "turn_off"))
+
+    def _refresh_file_turns(self):
+        if not hasattr(self, "turn_mode"):
+            return
+        if self.preset not in {"files", "link"}:
+            self.turn_mode.grid_remove()
+            return
+        from src.models import get_model
+        self.turn_mode.grid()
+        status = getattr(self, "last_engine_status", None)
+        model = self.selected_model_id
+        if status and status.requested_model_id == model:
+            model = status.model_id
+        try:
+            spec = get_model(model)
+            supports = spec.family == "whisper" and spec.multilingual
+        except (ValueError, KeyError):
+            supports = True  # Automatic model IDs resolve at the start of the job.
+        auto = self.selected_language == "auto" and self.vad_var.get() and supports
+        self.turn_mode.configure(state="normal")
+        if auto and self.settings.get("file_language_by_turn", True):
+            self.turn_mode.select()
+        else:
+            self.turn_mode.deselect()
+        self.turn_mode.configure(state="normal" if auto and not self.busy and not self.recorder.recording else "disabled")
+
     def _workspace_refresh(self):
         if not hasattr(self, "empty_state"):
             return
@@ -644,6 +679,7 @@ class WorkspaceMixin:
                 button.pack_forget()
         speaker_state = ("disabled" if self.preset == "universal" or self.private_mode
                          or self.busy or self.recorder.recording else "normal")
+        self._refresh_file_turns()
         self.simple_speaker_switch.configure(state=speaker_state)
         self.speaker_settings_switch.configure(state=speaker_state)
         active = speaker_state == "normal" and self.speaker_var.get()

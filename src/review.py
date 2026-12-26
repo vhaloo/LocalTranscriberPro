@@ -40,11 +40,15 @@ def review_flags(item):
     return flags
 
 
-def correct_segment(segment, source, translation=None, source_language=None, speaker=None, target_language=None):
-    if len(source) > 20000 or (translation is not None and len(translation) > 20000):
+def correct_segment(segment, source, translation=None, source_language=None, speaker=None, target_language=None, *, third_text=None):
+    if any(len(text) > 20000 for text in (source, translation, third_text) if text is not None):
         raise ValueError("A reviewed turn must stay under 20,000 characters")
     result = copy.deepcopy(segment)
-    before = {key: result.get(key) for key in ("source_text", "text", "source_language", "target_language", "speaker")}
+    before = {key: result.get(key) for key in ("source_text", "text", "language", "source_language",
+                                              "target_language", "third_text", "speaker")}
+    if "source_text" not in result and target_language:
+        result.update(source_text=result.get("text", ""), source_language=result.get("language") or "und",
+                      text="", source_words=result.get("words", []), words=[], translation_pending=True)
     bilingual = "source_text" in result
     previous = result.get("source_text" if bilingual else "text", "")
     result["source_text" if bilingual else "text"] = source.strip()
@@ -58,14 +62,18 @@ def correct_segment(segment, source, translation=None, source_language=None, spe
         result.update(language_probability=None, language_uncertain=False, language_detection="manual")
     if speaker is not None:
         result["speaker"] = speaker.strip()[:100]
-    if source.strip() != previous or language_changed or target_changed:
+    source_changed = source.strip() != previous or language_changed
+    if source_changed:
         result.update(words=[], source_words=[], recognition_index=None, edited=True)
         if bilingual:
-            result.update(translation_pending=True, translation_index=None, third_translation_index=None,
-                          third_text="", text="")
+            result.update(third_translation_index=None, third_text="")
+    if bilingual and (source_changed or target_changed):
+        result.update(translation_pending=True, translation_index=None, text="")
     if translation is not None and bilingual:
-        result.update(text=translation.strip(), translation_pending=False, translation_index=None,
+        result.update(text=translation.strip(), translation_pending=not bool(translation.strip()), translation_index=None,
                       translation_edited=True)
+    if third_text is not None and result.get("third_language"):
+        result.update(third_text=third_text.strip(), third_translation_index=None, third_edited=True)
     after = {key: result.get(key) for key in before}
     if after != before:
         result.setdefault("revisions", []).append({"at": datetime.now(UTC).isoformat(),
@@ -74,15 +82,14 @@ def correct_segment(segment, source, translation=None, source_language=None, spe
     return result
 
 
-def review_values(segment, source, translation, source_language=None, speaker=None, target_language=None, retranslate=False):
-    source_changed = source.strip() != segment.get("source_text", segment.get("text", ""))
-    language_changed = source_language != segment.get("source_language", segment.get("language"))
-    target_changed = target_language != segment.get("target_language")
-    translation_changed = translation.strip() != segment.get("text", "")
+def review_values(segment, source, translation, source_language=None, speaker=None, target_language=None, retranslate=False, *, third_text=None):
+    translation_changed = translation.strip() != (segment.get("text", "") if "source_text" in segment else "")
     # Invalidate an unchanged old translation after a source edit, while
     # preserving a new translation explicitly entered in the same operation.
-    manual = None if retranslate or ((source_changed or language_changed or target_changed) and not translation_changed) else translation
-    return correct_segment(segment, source, manual, source_language, speaker, target_language)
+    manual = translation if translation_changed and not retranslate else None
+    if retranslate or third_text is None or third_text.strip() == segment.get("third_text", ""):
+        third_text = None
+    return correct_segment(segment, source, manual, source_language, speaker, target_language, third_text=third_text)
 
 
 def retranslate_segment(segment, translator, cancel_event=None):

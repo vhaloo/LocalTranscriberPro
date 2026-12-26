@@ -1,4 +1,10 @@
-# Démarrer simplement / Getting started — 4.0.1
+# Démarrer simplement / Getting started — 4.1.0
+
+## Mixed-language files
+
+Choose **Audio and video files**, **Detect automatically** and **Detect per turn**. Leave speech detection on. With a multilingual Whisper model, the app checks the language after pauses. For a one-language recording, select its language directly to reduce work.
+
+Open **Review** with Ctrl+J to filter by language and speaker. Click a colored interval to move to a turn. Double-click its row for corrections. **Listen again with AI** runs only on retained audio with a loaded model, for passages up to 90 seconds. Its suggestion is optional. The destination button also lets you add a translation to a plain transcript. Choose a text track, CSV or printable HTML to export the filtered passages. Numbered speaker labels cannot remove names from the spoken text.
 
 ## Trouver, marquer et relire
 

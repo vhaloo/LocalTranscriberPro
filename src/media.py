@@ -42,7 +42,7 @@ def collect_media_paths(paths, extensions, cancel_event=None, *, include_folders
     return list(sources.values())
 
 
-def iter_audio_chunks(source: str | np.ndarray, seconds: float = 25.0) -> Iterator[tuple[float, np.ndarray]]:
+def iter_audio_chunks(source: str | np.ndarray, seconds: float = 25.0, *, cancel_event=None) -> Iterator[tuple[float, np.ndarray]]:
     """Decode one window at a time, cutting near silence when possible.
 
     Offset always describes the original timeline, including silence. PyAV
@@ -76,12 +76,20 @@ def iter_audio_chunks(source: str | np.ndarray, seconds: float = 25.0) -> Iterat
             for converted in resampler.resample(None):
                 yield converted.to_ndarray().reshape(-1)
 
-    pending = np.empty(0, dtype=np.float32)
-    consumed = 0
+    # Avoid copying the entire prefix on every decoded packet. The yielded
+    # arrays own their data and are never changed by subsequent reads.
+    pending = np.empty(limit, dtype=np.float32)
+    filled = consumed = 0
     for frame in frames():
-        pending = np.concatenate((pending, frame))
-        while len(pending) >= limit:
-            # Prefer a quiet 80 ms boundary in the final five seconds.
+        check_cancelled(cancel_event)
+        offset = 0
+        while offset < len(frame):
+            count = min(len(frame) - offset, limit - filled)
+            pending[filled:filled + count] = frame[offset:offset + count]
+            filled += count
+            offset += count
+            if filled < limit:
+                break
             begin = max(SAMPLE_RATE, limit - 5 * SAMPLE_RATE)
             width = 1280
             region = pending[begin:limit]
@@ -94,9 +102,11 @@ def iter_audio_chunks(source: str | np.ndarray, seconds: float = 25.0) -> Iterat
                     cut = begin + (best + 1) * width
             yield consumed / SAMPLE_RATE, pending[:cut].copy()
             consumed += cut
-            pending = pending[cut:]
-    if len(pending):
-        yield consumed / SAMPLE_RATE, pending.copy()
+            filled -= cut
+            if filled:
+                pending[:filled] = pending[cut:limit]
+    if filled:
+        yield consumed / SAMPLE_RATE, pending[:filled].copy()
 
 
 class TransientSpool:

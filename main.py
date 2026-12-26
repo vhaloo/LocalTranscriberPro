@@ -70,6 +70,7 @@ def run_packaged_smoke_test(args: argparse.Namespace) -> int:
                                        target_language=args.target_language, conversation=args.conversation,
                                        partner_language=args.partner_language, third_language=args.third_language,
                                        offline=args.offline, overlap_separation=args.overlap)
+        options.file_language_by_turn = not args.single_language_file
         options.translation_model = args.translation_model
         options.translation_cache = args.translation_cache
         engine.load_model(args.model, args.device, options=options)
@@ -176,6 +177,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--voice-text", default="Bonjour. Hello.")
     parser.add_argument("--expect-silence", action="store_true")
     parser.add_argument("--diarize", action="store_true")
+    parser.add_argument("--single-language-file", action="store_true")
     args, _ = parser.parse_known_args()
     if (args.smoke_test or args.youtube_test or args.voice_test or args.translation_runtime_test) and not args.diagnostic_output:
         parser.error("--diagnostic-output is required with a runtime test")

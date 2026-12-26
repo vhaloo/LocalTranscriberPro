@@ -1,4 +1,16 @@
-# Traduction et lecture locales — 4.0.1
+# Traduction et lecture locales — 4.1.0
+
+## Fichiers en plusieurs langues et révision
+
+**Langue par tour** est activée par défaut en mode Fichiers et Vidéo en ligne. Choisissez la langue parlée automatique et laissez la détection de parole active. Avec un modèle Whisper multilingue, l’application découpe l’audio localement près des pauses et reconnaît chaque passage dans sa langue. Le traitement peut prendre plus de temps. Pour une conférence dans une langue connue, choisissez cette langue ou désactivez le réglage. Les autres familles de modèles conservent leur détection habituelle.
+
+Chaque ligne garde sa langue, sa position et son indice disponible. Quand la traduction est activée, la destination sélectionnée s’applique au texte détecté. La conversation bilingue en direct reste accessible par le mode Universel. L’import d’un lien nécessite une connexion pour récupérer le média.
+
+Dans **Réviser**, la chronologie utilise une couleur par langue. Les étoiles repèrent les passages marqués, le jaune signale les points à vérifier. Les filtres se combinent. La durée de sélection exclut les silences entre passages et compte une seule fois les intervalles superposés.
+
+Pour reprendre un passage avec le son conservé, ouvrez-le, choisissez sa langue et cliquez sur **Faire réécouter à l’IA**. Un modèle doit être chargé et le passage doit durer au plus 90 secondes. La proposition reste modifiable avant l’enregistrement. Les fichiers vidéo temporaires déjà supprimés ne peuvent plus être réécoutés. Vous pouvez saisir une traduction même après une simple transcription, en choisissant d’abord sa destination.
+
+Les exports filtrés excluent les chemins audio et l’historique des corrections. L’option de remplacement des noms concerne les étiquettes de locuteurs. Les noms cités et les renseignements sensibles prononcés doivent être vérifiés séparément. Les fichiers HTML, CSV et texte sont lisibles sans mot de passe.
 
 ## Révision 4.0 / Review
 
@@ -143,7 +155,7 @@ Le bouton de mise à jour de l'en-tête indique une nouvelle version, son télé
 **English:** explicit CPU paging retains your requested recognizer/translator with cancellable worker isolation, without changing OS settings. Default accuracy can also use isolated CPU paging when physical RAM is insufficient; Speed keeps physical-memory admission. Quiet startup checks use a header badge; Windows signed updates may install after 60 idle seconds with active work and private text protected. Both preferences are in Settings → Recognition. Mac/Linux retain manual experimental replacement.
 
 
-## Préparation à la demande — 4.0.1
+## Préparation à la demande — 4.1.0
 
 Le démarrage et les changements de mode ne téléchargent aucun modèle. Le profil retenu et le processeur prévu apparaissent dans le panneau de gauche. **Préparer ce modèle** ou le premier traitement télécharge uniquement le modèle de reconnaissance retenu, puis le moteur de traduction et les composants nécessaires aux fonctions activées. Les voix françaises et anglaises sont incluses ; les autres restent proposées au cas par cas. Les modèles déjà préparés sont réutilisés.
 

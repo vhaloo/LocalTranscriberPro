@@ -1,18 +1,27 @@
-# Local Transcriber Pro 4.0.1
+# Local Transcriber Pro 4.1.0
 
 **Private transcription. Offline conversation translation. Readable, speakable results.**
 
-[Français](#francais) · [Download Windows 4.0.1](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-Windows-x64-Setup.exe) · [All releases](https://github.com/vhaloo/LocalTranscriberPro/releases) · [Conversation guide](docs/TRANSLATION.md) · [Complete language list and measured error rates](#langues) · [Validation](docs/VALIDATION_4.0.md)
+[Français](#francais) · [Download Windows 4.1.0](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.1.0/LocalTranscriberPro-4.1.0-Windows-x64-Setup.exe) · [All releases](https://github.com/vhaloo/LocalTranscriberPro/releases) · [Conversation guide](docs/TRANSLATION.md) · [Complete language list and measured error rates](#langues) · [Validation](docs/VALIDATION_4.1.md)
 
-![Local Transcriber Pro 4.0.1: English interface with Spanish–English conversation and optional French](docs/images/local-transcriber-pro-4.0.1-universal.jpg)
+![Local Transcriber Pro 4.1.0: English interface with Spanish–English conversation and optional French](docs/images/local-transcriber-pro-4.1.0-universal.jpg)
 
 *The desktop interface in English, with an illustrative conversation.*
 
 Transcribe a meeting, work through a batch of audio or video files, or hold a conversation in two languages with an optional third translation. Speech recognition, translation, speaker analysis and reading aloud run on your computer. You can use prepared models offline without an account or API key. Internet access is used for requested downloads and enabled update checks.
 
-**Switching languages?** Choose Universal mode for live bilingual speech. When importing a recording, Whisper can choose one language for the entire file and skip turns in other languages. Split the file at language changes when possible and compare the result with the recording. [See the six-turn checks](docs/VALIDATION_4.0.md#installed-app).
+**Several languages in one recording?** Leave **Spoken language** on automatic and **Detect per turn** on. Multilingual Whisper checks again after natural pauses in files and imported videos. In our French, English and Bengali sample, this recovered all six turns. Very short replies and switches without pauses can still be missed. [Test details](docs/VALIDATION_4.1.md#mixed).
 
-## New in 4.0.1 / Nouveautés
+## New in 4.1.0 / Nouveautés
+
+1. **Import a multilingual conversation.** Watch a short preview with the language and position of each passage. The progress bar weighs files by their duration and reserves time for translation and speaker analysis. For a single-language lecture you can select its language directly.
+2. **Review the parts that matter.** Press Ctrl+J. Filter by spoken language, speaker, bookmark or warning. Click the timeline to move to the nearest matching passage. The duration counts overlapping intervals once.
+3. **Correct one turn.** Choose the original language, then use **Listen again with AI** on a passage of up to 90 seconds. The loaded model runs offline on the retained audio. Compare the suggestion and save only if it helps. You can also add a translation after transcription and edit the third line separately.
+4. **Export a selection.** Save the visible results as printable HTML, a UTF-8 spreadsheet (CSV) or a single text track. **Replace speaker names** numbers the speakers in the exported copy. Names mentioned inside the speech remain visible. Review before sharing.
+
+![Review and correct a turn in three languages offline](docs/images/local-transcriber-pro-4.1.0-editor.jpg)
+
+### Workspace shortcuts
 
 **Keep your place.** The five numbered workspaces put source controls above the transcript. The model panel shows whether the model needs downloading, is stored locally or is loaded. A compact microphone meter shows level and peak. Use **Latest** to return to incoming speech after scrolling back.
 
@@ -28,11 +37,11 @@ Transcribe a meeting, work through a batch of audio or video files, or hold a co
 | Find an earlier session | Search by title, date, model or words in a saved transcript under **History** |
 | Manage local files | **Device & storage** opens model, folder and hardware tools |
 
-![Review original text and translations, bookmark a turn and check flagged lines](docs/images/local-transcriber-pro-4.0.1-review.jpg)
+![Review original text and translations, bookmark a turn and check flagged lines](docs/images/local-transcriber-pro-4.1.0-review.jpg)
 
 **What gets saved.** Print export includes visible text, speaker labels, timestamps and bookmarks. It leaves out audio paths, prior edits and internal metadata. It creates a readable HTML file, including when explicitly requested from a private session. Keep sensitive files in a safe place. Speaker labels and review flags are suggestions. Check important details against the original audio when available.
 
-**Faster updates.** Paragraphs redraw only the last block when it changes. Bilingual sessions copy only verified new turns when earlier text is unchanged. [See the benchmark and limits](docs/VALIDATION_4.0.md).
+**Faster updates.** Paragraphs redraw only the last block when it changes. Bilingual sessions copy only verified new turns when earlier text is unchanged. [See the benchmark and limits](docs/VALIDATION_4.1.md).
 
 **En français.** Retrouvez un outil avec **Actions** (`Ctrl+K`), posez un repère sur la dernière phrase avec `Ctrl+B` et ouvrez **Réviser** avec `Ctrl+J`. Les filtres isolent les passages incertains ou marqués. Vous pouvez renommer une voix pour un même fichier, imprimer uniquement les passages retenus et rechercher des mots dans les anciennes transcriptions. [Guide de démarrage](docs/GETTING_STARTED.md).
 
@@ -49,9 +58,9 @@ Transcribe a meeting, work through a batch of audio or video files, or hold a co
 
 **Français :** **M’aider à choisir** propose quatre étapes : usage, langues et micro, priorités et lisibilité, puis récapitulatif. Rien n’est enregistré ni téléchargé avant vos actions ultérieures de transcription ou de préparation. Les réglages sont expliqués sur place, au survol, au clavier et par un bouton **?**. L’interface suit la langue du système pour les nouveaux profils (**français/anglais**, anglais pour les autres langues système) ; le choix manuel reste mémorisé dans **Paramètres → Application**. Les langues parlées et traduites restent indépendantes. Tous les usages et outils précédents sont conservés.
 
-![Choose a workspace and interface language in guided setup](docs/images/local-transcriber-pro-4.0.1-wizard.jpg)
+![Choose a workspace and interface language in guided setup](docs/images/local-transcriber-pro-4.1.0-wizard.jpg)
 
-![Review the model, microphone, and languages before applying](docs/images/local-transcriber-pro-4.0.1-setup-review.jpg)
+![Review the model, microphone, and languages before applying](docs/images/local-transcriber-pro-4.1.0-setup-review.jpg)
 
 [Step-by-step guide / Guide pas à pas](docs/GETTING_STARTED.md)
 
@@ -66,9 +75,9 @@ Transcribe a meeting, work through a batch of audio or video files, or hold a co
 
 **Français :** l’application détecte le matériel et retient **un seul modèle de reconnaissance** pour le profil choisi. Le premier usage ou **Préparer ce modèle** le télécharge ; consulter la liste ou changer de mode ne télécharge rien. **Précision OpenAI** privilégie Whisper large-v3, y compris sur petit ordinateur via CPU int8 et mémoire virtuelle si nécessaire. Cela peut être extrêmement lent et reste soumis à la mémoire que le système accepte réellement d’allouer. **Rapidité** conserve un choix plus léger. La traduction et les outils ne se préparent que pour les fonctions utilisées. Aucun catalogue complet n’est téléchargé en arrière-plan.
 
-![One selected recognizer; preparation stays on demand](docs/images/local-transcriber-pro-4.0.1-models.jpg)
+![One selected recognizer; preparation stays on demand](docs/images/local-transcriber-pro-4.1.0-models.jpg)
 
-![Automatic full-quality model on a simulated 4 GB computer](docs/images/local-transcriber-pro-4.0.1-memory.jpg)
+![Automatic full-quality model on a simulated 4 GB computer](docs/images/local-transcriber-pro-4.1.0-memory.jpg)
 
 ## Workspace and keyboard shortcuts / Espace de travail
 
@@ -110,31 +119,31 @@ Speech coverage depends on the available voice catalogue or installed compatible
 <details>
 <summary>More screenshots in English / Autres captures en anglais</summary>
 
-![File workspace with empty-state guidance](docs/images/local-transcriber-pro-4.0.1-files.jpg)
+![File workspace with empty-state guidance](docs/images/local-transcriber-pro-4.1.0-files.jpg)
 
-![Four settings pages with visible explanations and contextual help](docs/images/local-transcriber-pro-4.0.1-settings.jpg)
+![Four settings pages with visible explanations and contextual help](docs/images/local-transcriber-pro-4.1.0-settings.jpg)
 
-![Independent audience window filtered to English with click-to-speak](docs/images/local-transcriber-pro-4.0.1-audience.jpg)
+![Independent audience window filtered to English with click-to-speak](docs/images/local-transcriber-pro-4.1.0-audience.jpg)
 
 
-![Search tasks and tools from the keyboard](docs/images/local-transcriber-pro-4.0.1-actions.jpg)
+![Search tasks and tools from the keyboard](docs/images/local-transcriber-pro-4.1.0-actions.jpg)
 
-*All ten screenshots show the 4.0.1 desktop interface in English. They use demonstration data and hardware profiles, including a simulated 4 GB computer in the memory catalogue.*
+*All eleven screenshots show the 4.1.0 desktop interface in English. They use demonstration data and hardware profiles, including a simulated 4 GB computer in the memory catalogue.*
 
 </details>
 
 ## Install
 
-[Latest release and checksums](https://github.com/vhaloo/LocalTranscriberPro/releases/tag/v4.0.1)
+[Latest release and checksums](https://github.com/vhaloo/LocalTranscriberPro/releases/tag/v4.1.0)
 
 | Platform | Recommended package | Compressed size, decimal GB | Status |
 |---|---|---:|---|
-| Windows 10/11 x64 | [4.0.1 installer](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-Windows-x64-Setup.exe) | ≈2.1 | Self-contained, per-user installation; CUDA and CPU runtimes included |
-| Windows x64, CPU package | [Lighter CPU installer](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-Windows-x64-CPU-Setup.exe) | ≈0.43 | Same functions on CPU; NVIDIA runtime omitted; updater preserves this package choice |
-| macOS, Apple Silicon (arm64) | [4.0.1 experimental DMG](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-macOS-arm64-experimental.dmg) | ≈0.62 | Experimental; macOS 15 recommended, automated CPU/voice checks; no Intel package |
-| Linux x86-64 | [4.0.1 experimental AppImage](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-Linux-x86_64-experimental.AppImage) · [Portable archive](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-Linux-x86_64-experimental.tar.gz) | ≈0.77 / 0.77 | Experimental; built and checked on Ubuntu 24.04; other distributions unverified |
+| Windows 10/11 x64 | [4.1.0 installer](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.1.0/LocalTranscriberPro-4.1.0-Windows-x64-Setup.exe) | ≈2.1 | Self-contained, per-user installation; CUDA and CPU runtimes included |
+| Windows x64, CPU package | [Lighter CPU installer](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.1.0/LocalTranscriberPro-4.1.0-Windows-x64-CPU-Setup.exe) | ≈0.43 | Same functions on CPU; NVIDIA runtime omitted; updater preserves this package choice |
+| macOS, Apple Silicon (arm64) | [4.1.0 experimental DMG](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.1.0/LocalTranscriberPro-4.1.0-macOS-arm64-experimental.dmg) | ≈0.62 | Experimental; macOS 15 recommended, automated CPU/voice checks; no Intel package |
+| Linux x86-64 | [4.1.0 experimental AppImage](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.1.0/LocalTranscriberPro-4.1.0-Linux-x86_64-experimental.AppImage) · [Portable archive](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.1.0/LocalTranscriberPro-4.1.0-Linux-x86_64-experimental.tar.gz) | ≈0.77 / 0.77 | Experimental; built and checked on Ubuntu 24.04; other distributions unverified |
 
-**macOS/Linux are experimental distributions.** Native CPU recognition and bundled French/English voices pass automated checks, but physical installation, microphones and GPU acceleration have not been validated on these platforms. The Mac app has an ad-hoc signature and is not Apple-notarized. [Installation, first launch and known limits](docs/EXPERIMENTAL_DESKTOP_4.0.md). Windows retains its validated stable installer.
+**macOS/Linux are experimental distributions.** Native CPU recognition and bundled French/English voices pass automated checks, but physical installation, microphones and GPU acceleration have not been validated on these platforms. The Mac app has an ad-hoc signature and is not Apple-notarized. [Installation, first launch and known limits](docs/EXPERIMENTAL_DESKTOP_4.1.md). Windows retains its validated stable installer.
 
 Run the Windows installer, then choose **Files**, **Conference**, **Dictation**, **Universal live translation**, or **Online video**. Python, FFmpeg and a CUDA toolkit do not need separate installation. An installed NVIDIA driver is still needed for NVIDIA acceleration. Allow storage for the application runtime and selected models. The first download can take several minutes; the interface stays responsive and explains preparation.
 
@@ -272,13 +281,17 @@ The current application starts from `main.py`; native builds use `packaging/Loca
 <a id="francais"></a>
 ## Français
 
-**Transcrire, traduire et relire à voix haute sur votre ordinateur.** La version 4.0.1 ajoute la révision filtrée, les repères, la recherche dans l’historique et l’export imprimable. L’interface suit la langue du système (français ou anglais) pour les nouveaux profils. **M’aider à choisir** prépare vos réglages sans lancer de capture ni de téléchargement. [Guide de démarrage](docs/GETTING_STARTED.md). L’application retient un seul modèle et le prépare au premier usage ou sur demande. Parcourir la liste ne télécharge rien ; chaque modèle offre **Télécharger** et **Supprimer**, avec confirmation pour le nettoyage. **Précision OpenAI** privilégie Whisper large-v3, avec CPU int8 et mémoire virtuelle sur petit ordinateur si nécessaire : cela peut être extrêmement lent et reste soumis aux allocations que le système accepte. **Rapidité** conserve un choix plus léger. La traduction live, les voix au clic, la révision, les réponses écrites et lues, la préparation hors ligne, les sessions chiffrées et les mises à jour signées sont conservées. [Installer Windows 4.0.1](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-Windows-x64-Setup.exe).
+**Transcrire, traduire et relire à voix haute sur votre ordinateur.** La version 4.1.0 ajoute la révision filtrée, les repères, la recherche dans l’historique et l’export imprimable. L’interface suit la langue du système (français ou anglais) pour les nouveaux profils. **M’aider à choisir** prépare vos réglages sans lancer de capture ni de téléchargement. [Guide de démarrage](docs/GETTING_STARTED.md). L’application retient un seul modèle et le prépare au premier usage ou sur demande. Parcourir la liste ne télécharge rien ; chaque modèle offre **Télécharger** et **Supprimer**, avec confirmation pour le nettoyage. **Précision OpenAI** privilégie Whisper large-v3, avec CPU int8 et mémoire virtuelle sur petit ordinateur si nécessaire : cela peut être extrêmement lent et reste soumis aux allocations que le système accepte. **Rapidité** conserve un choix plus léger. La traduction live, les voix au clic, la révision, les réponses écrites et lues, la préparation hors ligne, les sessions chiffrées et les mises à jour signées sont conservées. [Installer Windows 4.1.0](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.1.0/LocalTranscriberPro-4.1.0-Windows-x64-Setup.exe).
 
-**Paquets expérimentaux 4.0.1 :** [Mac Apple Silicon](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-macOS-arm64-experimental.dmg), [Linux x86-64 AppImage](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-Linux-x86_64-experimental.AppImage) et [archive Linux](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.0.1/LocalTranscriberPro-4.0.1-Linux-x86_64-experimental.tar.gz). La reconnaissance CPU et les voix livrées passent les contrôles automatisés natifs ; installation réelle, microphone et accélération GPU restent à valider. macOS 15 et Ubuntu 24.04 servent de référence. Le Mac Intel n'est pas couvert, et le paquet Mac n'est pas notarisé par Apple. [Guide d'installation et limites](docs/EXPERIMENTAL_DESKTOP_4.0.md).
+**Paquets expérimentaux 4.1.0 :** [Mac Apple Silicon](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.1.0/LocalTranscriberPro-4.1.0-macOS-arm64-experimental.dmg), [Linux x86-64 AppImage](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.1.0/LocalTranscriberPro-4.1.0-Linux-x86_64-experimental.AppImage) et [archive Linux](https://github.com/vhaloo/LocalTranscriberPro/releases/download/v4.1.0/LocalTranscriberPro-4.1.0-Linux-x86_64-experimental.tar.gz). La reconnaissance CPU et les voix livrées passent les contrôles automatisés natifs ; installation réelle, microphone et accélération GPU restent à valider. macOS 15 et Ubuntu 24.04 servent de référence. Le Mac Intel n'est pas couvert, et le paquet Mac n'est pas notarisé par Apple. [Guide d'installation et limites](docs/EXPERIMENTAL_DESKTOP_4.1.md).
 
 Choisissez votre langue, lancez l'enregistrement et parlez chacun votre tour. L'original apparaît en blanc, la traduction juste dessous en vert. Deux langues détectées avec suffisamment de confiance forment automatiquement une paire : chaque interlocuteur est traduit vers l'autre. Vous pouvez fixer l'autre langue et ajouter une troisième traduction en bleu. Les menus permettent une recherche par nom ou code de langue.
 
-**Plusieurs langues dans un fichier ?** Pour un échange bilingue en direct, choisissez le mode Universel. À l’importation, Whisper peut retenir une seule langue pour tout le fichier et omettre des interventions dans les autres langues. Si possible, découpez le fichier aux changements de langue et comparez le texte avec le son. [Essais sur six interventions](docs/VALIDATION_4.0.md#installed-app).
+**Plusieurs langues dans un fichier ?** Gardez la langue automatique, la détection de parole et **Langue par tour** activées. Whisper multilingue reconnaît la langue après les pauses, y compris pour les vidéos importées. Notre essai français, anglais et bengali a restitué les six interventions. Les réponses très brèves et les changements sans pause peuvent encore échapper au modèle. [Résultats des essais](docs/VALIDATION_4.1.md#mixed).
+
+**Réviser** (Ctrl+J) combine recherche, langue parlée, locuteur, repères et vérifications. Cliquez sur la chronologie pour retrouver un passage. Dans l’éditeur, choisissez la langue puis **Faire réécouter à l’IA** pour obtenir une proposition locale si le son est conservé. Vous décidez du texte à enregistrer. La troisième ligne peut être corrigée séparément.
+
+**Exporter ces passages** produit un HTML imprimable, un fichier CSV ou un texte avec une seule colonne de langue. Les noms des voix peuvent être remplacés par des numéros. Les noms et renseignements prononcés restent dans le texte. Relisez le résultat avant de le partager.
 
 **A− / A+** règlent la taille du texte de 14 à 48 ; **F11** agrandit la lecture sur l'écran courant et **Échap** revient à l'interface. Les indicateurs montrent l'écoute, le découpage après une pause, la transcription, la traduction et le nombre de fragments en attente. L'original s'affiche avant la fin de la traduction.
 
@@ -290,13 +303,13 @@ La reconnaissance utilise Whisper, Qwen, Parakeet ou le nouveau **Omnilingual 1B
 
 L'application conserve les fichiers audio/vidéo, les conférences, la dictée sans fin, les vidéos en ligne, les étiquettes de personnes, le vocabulaire, l'historique, la récupération et les exports TXT/SRT/VTT/CSV/JSON. Les modèles préparés fonctionnent hors ligne ; seul leur téléchargement initial, les vidéos explicitement demandées et la vérification activée des mises à jour utilisent Internet. Les voix MMS ont une licence non commerciale indiquée dans la banque.
 
-Au démarrage, une nouvelle version officielle est proposée. Sous Windows, accepter lance le téléchargement vérifié, la sauvegarde, l'installation et le redémarrage de l'application. Les données existantes sont conservées. [Mode d'emploi complet](docs/TRANSLATION.md) · [Vérifications 4.0.1](docs/VALIDATION_4.0.md) · [Mesures multilingues antérieures](docs/VALIDATION_3.1.md).
+Au démarrage, une nouvelle version officielle est proposée. Sous Windows, accepter lance le téléchargement vérifié, la sauvegarde, l'installation et le redémarrage de l'application. Les données existantes sont conservées. [Mode d'emploi complet](docs/TRANSLATION.md) · [Vérifications 4.1.0](docs/VALIDATION_4.1.md) · [Mesures multilingues antérieures](docs/VALIDATION_3.1.md).
 
 <!-- BEGIN GENERATED LANGUAGE INVENTORY -->
 <a id="langues"></a>
 ## Liste complète des langues et fiabilité
 
-**Complete language inventory / Inventaire intégral — version 4.0.1, sources vérifiées le 2026-10-08.** Toutes les listes figurent ci-dessous dans ce README. Dépliez les tableaux pour parcourir les langues ; les codes permettent de distinguer les variantes et écritures.
+**Complete language inventory / Inventaire intégral — version 4.1.0, sources vérifiées le 2026-10-08.** Toutes les listes figurent ci-dessous dans ce README. Dépliez les tableaux pour parcourir les langues ; les codes permettent de distinguer les variantes et écritures.
 
 [Mesures disponibles](#mesures-langues) · [Omnilingual](#langues-omnilingual) · [Whisper / Qwen / Parakeet](#langues-autres-asr) · [Traduction](#langues-traduction) · [Voix](#langues-voix)
 

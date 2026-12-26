@@ -70,6 +70,7 @@ from src.update_ui import UpdatesMixin
 from src.utils import (
     atomic_write_text,
     create_srt_content,
+    format_timestamp,
     timestamped_name,
 )
 from src.workspace_ui import WorkspaceMixin
@@ -1513,6 +1514,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
                                        if value == self.selected_device))
 
     def _update_model_indicators(self) -> None:
+        self._refresh_file_turns()
         if hasattr(self, "quality_control"):
             self.quality_control.set(self.t({AUTO_MODEL_ID: "quality_best", AUTO_FAST_MODEL_ID: "quality_fast",
                                              AUTO_MULTILINGUAL_MODEL_ID: "quality_coverage"}.get(self.selected_model_id, "quality_custom")))
@@ -1554,6 +1556,8 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         )
         self.simple_language_control.set(simple_label)
         self.persist_settings()
+        self._refresh_file_turns()
+        self._update_model_indicators()
 
     def persist_settings(self) -> None:
         self.settings.update(
@@ -1617,6 +1621,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             "partner_language": None if self.conversation_partner == "auto" else self.conversation_partner,
             "third_language": None if self.translation_third == "none" else self.translation_third,
             "speaker_count": self.settings.get("speaker_count", 0) or None,
+            "file_language_by_turn": bool(self.settings.get("file_language_by_turn", True)),
             "speaker": bool(speaker) and (speaker_preset or self.preset) != "universal" and not self.private_mode,
             "vad": bool(self.vad_var.get()),
             "cleanup": bool(self.cleanup_var.get()),
@@ -1640,6 +1645,8 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             language=config["language"],
             beam_size=config["beam"],
             vad_filter=config["vad"],
+            file_language_by_turn=config.get("file_language_by_turn", True),
+            file_preview=lambda text, code, at: self._safe_ui(self._preview_file, text, code, at),
             word_timestamps=True,
             initial_prompt=config.get("vocabulary") or None,
             cancel_event=self.cancel_event,
@@ -1975,6 +1982,13 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         if seconds > 0:
             self.eta_label.configure(text=self.t("remaining", time=format_duration(seconds)))
 
+    def _preview_file(self, text, code, at):
+        if self.busy and not self.recorder.recording and not self.closing:
+            from src.translation_ui import display_line
+
+            label = f"{format_timestamp(at, '.')[:8]}  ·  {code.upper()}"
+            self._show_live_preview(display_line(" ".join(text.split()))[0], label)
+
     def _batch_worker(self, paths: list[str], durations: list[float], config: dict[str, Any]) -> None:
         try:
             resolved = self.hardware.resolve_model(
@@ -1986,6 +2000,8 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             )
             self.last_engine_status = status
             session_offset = config.get("session_offset", 0.0)
+            from src.jobs import batch_ranges
+            ranges = batch_ranges(durations)
             total = len(paths)
             last_saved: Path | None = None
             failed: list[str] = []
@@ -2002,8 +2018,12 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
                 )
                 started = time.monotonic()
 
-                def progress(value: float, file_index=index) -> None:
-                    self._safe_ui(self._set_progress, ((file_index - 1) + value) / total)
+                base, span = ranges[index - 1]
+                recognition_weight = .90 if config["speaker"] else .98
+                self._safe_ui(self._show_live_preview, "")
+
+                def progress(value: float, origin=base, width=span, weight=recognition_weight) -> None:
+                    self._safe_ui(self._set_progress, origin + value * width * weight)
 
                 try:
                     result = self.engine.transcribe_file(
@@ -2017,6 +2037,9 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
                     file_segments = [dict(item, source=name, audio_path=str(filepath), audio_start=item["start"], audio_end=item["end"]) for item in segments]
                     display_segments = shift_segments(file_segments, session_offset)
                     self._safe_ui(self._append_segments, display_segments)
+                    # An export error must never make the next file overlap
+                    # segments already displayed for this one.
+                    session_offset += max((item.get("end", 0.0) for item in file_segments), default=0.0) + 1.0
                     saved = self.save_result_bundle(file_segments, Path(filepath).stem)
                     if saved is not None:
                         last_saved = saved
@@ -2031,8 +2054,10 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
                 except Exception:
                     logging.exception("Skipping failed batch file: %s", filepath)
                     failed.append(name)
-                    progress(1.0)
                     continue
+                finally:
+                    if not self.cancel_event.is_set():
+                        self._safe_ui(self._set_progress, base + span)
                 observed_audio = duration or result.get("duration", 0.0)
                 self.estimator.observe(
                     observed_audio,
@@ -2040,7 +2065,6 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
                     status.model_id,
                     status.device,
                 )
-                session_offset += max((item.get("end", 0.0) for item in file_segments), default=0.0) + 1.0
             if speaker_warning:
                 self.diarizer.last_warning = speaker_warning
             self._safe_ui(self._finish_batch, last_saved, status.backend, done, failed)
@@ -2098,7 +2122,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
             result = self.engine.transcribe_file(
                 str(downloaded),
                 self.transcribe_options(config),
-                progress_callback=lambda value: self._safe_ui(self._set_progress, 0.25 + value * 0.75),
+                progress_callback=lambda value: self._safe_ui(self._set_progress, 0.25 + value * (.65 if config["speaker"] else .73)),
             )
             segments = self._prepare_segments(result.get("segments", []), config["cleanup"])
             if config["speaker"] and segments:
@@ -2477,6 +2501,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
         )
 
     def _finish_job(self, saved: Path | None, backend: str) -> None:
+        self._show_live_preview("")
         self.busy = False
         self._pipeline_activity("waiting")
         self._set_progress(1.0)
@@ -2505,6 +2530,7 @@ class TranscriberApp(WorkspaceMixin, RecordingMixin, ConversationMixin, UpdatesM
                                        + "\n\n" + "\n".join(failed[:20]), parent=self)
 
     def _fail_job(self, error: Exception) -> None:
+        self._show_live_preview("")
         self.busy = False
         self._pipeline_activity("waiting")
         self._set_source_buttons_state("normal")

@@ -2,7 +2,21 @@
 
 from __future__ import annotations
 
+import math
 import threading
+
+
+def batch_ranges(durations):
+    """Weight each job by known media duration. Give unknown files a fair share."""
+    known = [d for d in durations if d and math.isfinite(d) and d > 0]
+    typical = sum(known) / len(known) if known else 1
+    weights = [d if d and math.isfinite(d) and d > 0 else typical for d in durations]
+    total = sum(weights)
+    start, result = 0.0, []
+    for weight in weights:
+        result.append((start / total, weight / total))
+        start += weight
+    return result
 
 
 class JobCancelled(Exception):

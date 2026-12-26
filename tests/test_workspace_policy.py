@@ -63,9 +63,11 @@ def test_model_summary_uses_loaded_status_only_for_the_current_request(requested
         hardware=HardwareProfile("Windows", "11", "AMD64", "CPU", 8, 32, available_ram_gb=16),
         engine=SimpleNamespace(model_name="tiny", cached_model_ids=lambda: []),
         last_engine_status=EngineStatus("tiny", "auto", "cpu", "faster-whisper", "int8", requested),
+        _refresh_file_turns=lambda: captured.update(turns_refreshed=True),
         simple_auto_summary_label=SimpleNamespace(configure=lambda **values: captured.update(values)),
         t=Translator("en"),
     )
     TranscriberApp._update_model_indicators(app)
+    assert captured["turns_refreshed"]
     assert expected in captured["text"]
     assert "CPU" in captured["text"]

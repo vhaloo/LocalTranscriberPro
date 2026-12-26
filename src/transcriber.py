@@ -64,6 +64,8 @@ class TranscriptionOptions:
     translation_context: bool = False
     glossary: str = ""
     recover_model_errors: bool = False
+    file_language_by_turn: bool = True
+    file_preview: Callable[[str, str, float], None] | None = None
 
 
 @dataclass
@@ -581,22 +583,33 @@ class TranscriberEngine:
         started = time.monotonic()
         if options.activity_callback:
             options.activity_callback("transcribing")
+        report = progress_callback
+        if progress_callback and options.target_language:
+            def report(value):
+                progress_callback(min(.75, max(0.0, .75 * value)))
         if getattr(self, "_cpu_worker", None) is not None:
             pair = self.translator.router.pair if self.translator.router else ()
-            result = self._cpu_worker.transcribe(source, options, progress_callback, conversation_pair=pair)
+            result = self._cpu_worker.transcribe(source, options, report, conversation_pair=pair)
         elif self.backend in {"qwen3-asr", "parakeet-onnx", "omnilingual-onnx"}:
             from src.modern_backends import transcribe_modern
 
-            result = transcribe_modern(self.model, source, options, duration, progress_callback)
+            result = transcribe_modern(self.model, source, options, duration, report)
             if self.backend == "omnilingual-onnx":
                 result["language_probability"] = self.model.language_probability
                 result["language_candidates"] = self.model.language_candidates
         elif self.backend == "faster-whisper":
-            result = self._transcribe_faster(source, options, duration, progress_callback)
-        elif self.backend == "mlx":
-            result = self._transcribe_mlx(source, options, progress_callback)
-        elif self.backend == "openai-whisper":
-            result = self._transcribe_openai(source, options, progress_callback)
+            result = self._transcribe_faster(source, options, duration, report)
+        elif self.backend in {"mlx", "openai-whisper"}:
+            recognize = self._transcribe_mlx if self.backend == "mlx" else self._transcribe_openai
+            if self._detect_file_turns(source, options):
+                from src.file_speech import recognize_by_turn
+
+                def decode(audio, local, seconds, progress):
+                    return recognize(audio, local, progress)
+
+                result = recognize_by_turn(source, options, duration, report, decode)
+            else:
+                result = recognize(source, options, report)
         else:
             raise RuntimeError(f"Unknown transcription backend: {self.backend}")
         result["duration"] = duration
@@ -604,7 +617,7 @@ class TranscriberEngine:
         result["model"] = self.model_name
         result["device"] = self.device
         result["backend"] = self.backend
-        if getattr(self, "_cpu_worker", None) is None:
+        if getattr(self, "_cpu_worker", None) is None and not result.get("by_turn"):
             self._annotate_text_language(result, options)
             annotate_recognition(result)
         if options.task == "translate":
@@ -616,7 +629,10 @@ class TranscriberEngine:
                 options.original_callback(result)
             if options.activity_callback:
                 options.activity_callback("translating")
-            if result.get("overlap_experimental"):
+            if result.get("by_turn"):
+                from src.file_speech import translate_turns
+                result = translate_turns(self.translator, result, options, progress_callback)
+            elif result.get("overlap_experimental"):
                 # The remote separator can return a different language for each
                 # voice. Do not merge them into the last detected language.
                 translated = []
@@ -697,6 +713,10 @@ class TranscriberEngine:
                 "translation_device": self.translator.device if options.target_language else None,
                 "conversation_pair": list(self.translator.router.pair) if options.conversation and self.translator.router else []}
 
+    def _detect_file_turns(self, source, options):
+        return (isinstance(source, str) and options.file_language_by_turn and options.vad_filter
+                and whisper_language(options.language) is None and get_model(self.model_name).multilingual)
+
     def _transcribe_faster(
         self,
         source: str | np.ndarray,
@@ -705,6 +725,9 @@ class TranscriberEngine:
         progress_callback: ProgressCallback | None,
     ) -> dict[str, Any]:
         language = whisper_language(options.language)
+        if self._detect_file_turns(source, options):
+            from src.file_speech import recognize_by_turn
+            return recognize_by_turn(source, options, duration, progress_callback, self._transcribe_faster)
         constrained_probability = None
         pair = self.translator.router.pair if self.translator.router else ()
         if options.conversation and language is None and len(pair) == 2 and isinstance(source, np.ndarray) and hasattr(self.model, "detect_language"):

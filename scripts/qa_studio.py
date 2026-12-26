@@ -1,4 +1,4 @@
-"""Exercise the 4.0 desktop under Xvfb. Optional English documentation captures.
+"""Exercise the 4.1 desktop under Xvfb. Optional English documentation captures.
 
 Run only on an isolated display. Supply --capture to create a gallery of real
 windows with generated examples and simulated hardware. No live inputs.
@@ -91,6 +91,10 @@ def exercise(folder, capture):
         app.geometry("1320x990+20+20")
         app.render_transcript()
         pump(1.0)
+        assert app.turn_mode.get() and app.job_config()["file_language_by_turn"]
+        app.turn_mode.toggle()
+        assert not app.job_config()["file_language_by_turn"]
+        app.turn_mode.toggle()
         shot("files")
         app.select_preset("universal")
         app.transcript_data = examples()[:3]
@@ -117,6 +121,20 @@ def exercise(folder, capture):
         view.box.selection_set(1)
         view.preview()
         shot("review", view.dialog)
+        view.by_language.set(next(key for key, value in view.languages.items() if value == "es"))
+        view.refresh()
+        assert len(view.visible) == 3 and all(row.language == "es" for row in view.visible)
+        view.jump(2)
+        assert view.current()["segment_id"] == app.transcript_data[4]["segment_id"]
+        view.track.set(app.t("review_original"))
+        with patch("src.desk_ui.filedialog.asksaveasfilename", return_value=str(folder / "spoken.txt")):
+            app.open_result_var.set(False)
+            view.export()
+        assert "Buenos días" in (folder / "spoken.txt").read_text("utf-8")
+        assert "Good morning" not in (folder / "spoken.txt").read_text("utf-8")
+        view.track.set(app.t("desk_export"))
+        view.reset()
+        cases.append("turn-mode-filter-jump-and-track-export")
         view.filters.set(app.t("desk_flags"))
         view.refresh()
         assert len(view.visible) == 1
@@ -138,6 +156,17 @@ def exercise(folder, capture):
         pump()
         edit = app.grab_current()
         assert edit and edit.title() == app.t("review_turns")
+        shot("editor", edit)
+        import customtkinter as ctk
+        fields = [widget for widget in edit.winfo_children() if isinstance(widget, ctk.CTkTextbox)]
+        assert len(fields) == 3 and "Bonjour" in fields[2].get("1.0", "end-1c")
+        fields[2].delete("1.0", "end")
+        fields[2].insert("1.0", "Bonjour, à quelle heure part le train ?")
+        save = next(button for group in edit.winfo_children() for button in group.winfo_children()
+                    if isinstance(button, ctk.CTkButton) and button.cget("text") == app.t("save"))
+        save.invoke()
+        assert app.transcript_data[0]["third_text"].startswith("Bonjour,")
+        cases.append("third-language-manual-edit")
         edit.destroy()
         cases.append("review-flags-marks-search-export-and-edit")
         app.quick_actions()
@@ -192,6 +221,13 @@ def exercise(folder, capture):
         app._speaker_count_changed(3)
         assert app.job_config()["speaker_count"] == 3
         app.review_turns()
+        browser = app.turn_browser
+        browser.by_speaker.set("• Speaker 1")
+        browser.refresh()
+        assert len(browser.visible) == len(app.transcript_data) == 560
+        browser.timeline.event_generate("<Button-1>", x=400, y=17)
+        pump()
+        browser.reset()
         with patch("src.desk_ui.simpledialog.askstring", return_value="Host"):
             app.turn_browser.rename()
         assert all(item["speaker"] == "Host" for item in app.transcript_data)

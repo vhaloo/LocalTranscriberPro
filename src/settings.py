@@ -73,6 +73,7 @@ DEFAULTS: dict[str, Any] = {
     "speech_click_live": True,
     "overlap_separation": False,
     "speaker_count": 0,
+    "file_language_by_turn": True,
     "speaker_detection": False,
     "speaker_detection_by_preset": {},
     "gpu_preload": True,
@@ -157,6 +158,8 @@ class SettingsStore:
                     speaker_modes.setdefault(self.data["preset"], True)
                 self.data["speaker_detection_by_preset"] = speaker_modes
                 self.data["chunk_seconds"] = bounded_int(self.data.get("chunk_seconds"), 30, 5, 60)
+                if not isinstance(self.data.get("file_language_by_turn"), bool):
+                    self.data["file_language_by_turn"] = True
                 self.data["speaker_count"] = bounded_int(self.data.get("speaker_count"), 0, 0, 12)
                 self.data["beam_size"] = bounded_int(self.data.get("beam_size"), 8, 1, 10)
                 self.data["conversation_font_size"] = bounded_int(self.data.get("conversation_font_size"), 22, 14, 48)

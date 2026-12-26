@@ -33,7 +33,7 @@ def _encode(value):
 def options_payload(options):
     from dataclasses import fields
     return {item.name: getattr(options, item.name) for item in fields(options)
-            if item.name not in {"cancel_event", "activity_callback", "original_callback"}}
+            if item.name not in {"cancel_event", "activity_callback", "original_callback", "file_preview"}}
 
 
 class CPUWorkerClient:
@@ -163,11 +163,14 @@ class CPUWorkerClient:
         array = isinstance(source, np.ndarray)
         payload = {"source": None if array else str(source), "options": options_payload(options)}
         payload["conversation_pair"] = list(conversation_pair)
+        payload["preview"] = not array and options.file_preview is not None
         payload["options"].update(target_language=None, recover_model_errors=False)
 
         def event(kind, value):
             if kind == "progress" and progress_callback:
                 progress_callback(float(value))
+            elif kind == "preview" and options.file_preview:
+                options.file_preview(*value)
             elif kind == "activity" and options.activity_callback:
                 options.activity_callback(value)
 
@@ -292,6 +295,8 @@ def run_worker(address):
                         raise RuntimeError("CPU speech model is not loaded")
                     options = TranscriptionOptions(**payload["options"])
                     options.activity_callback = lambda value: emit("activity", value)
+                    if payload.get("preview"):
+                        options.file_preview = lambda text, code, at: emit("preview", [text, code, at])
                     from src.translation import ConversationRouter
                     pair = payload.get("conversation_pair", [])
                     engine.translator.router = ConversationRouter(pair[0], pair[1]) if len(pair) == 2 else None
