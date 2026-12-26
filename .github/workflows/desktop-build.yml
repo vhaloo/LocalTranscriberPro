@@ -69,10 +69,12 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a") as handle:
               handle.write(f"APP_VERSION={__version__}\n")
       - name: Generate icons
+        shell: python {0}
         run: |
-          python scripts/generate_brand_assets.py
-          python scripts/prepare_js_runtime.py
-          python scripts/prepare_default_voices.py
+          import subprocess
+          import sys
+          for script in ("generate_brand_assets", "prepare_js_runtime", "prepare_default_voices"):
+              subprocess.run([sys.executable, f"scripts/{script}.py"], check=True)
       - name: Validate before packaging
         run: |
           python -m compileall -q main.py src

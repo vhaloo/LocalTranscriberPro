@@ -1,0 +1,82 @@
+name: Validate Windows maintenance update
+
+on:
+  workflow_dispatch:
+    inputs:
+      previous_version:
+        description: Earlier signed Windows version (without the leading v)
+        required: true
+        default: "4.0.1"
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch two signed Windows distributions
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ inputs.previous_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install cryptography
+          if ($LASTEXITCODE) { throw 'Signature verifier unavailable' }
+          $current = python -c "from src import __version__;print(__version__)"
+          if ($env:PREVIOUS -notmatch '^\d+\.\d+\.\d+$' -or [version]$env:PREVIOUS -ge [version]$current) { throw 'Invalid base version' }
+          Add-Content $env:GITHUB_ENV "PREVIOUS=$env:PREVIOUS"
+          Add-Content $env:GITHUB_ENV "CURRENT=$current"
+          $base = Join-Path $env:RUNNER_TEMP 'maintenance'
+          New-Item -ItemType Directory -Path "$base\result" -Force | Out-Null
+          foreach ($side in 'before','after') {
+            $v = if ($side -eq 'before') { $env:PREVIOUS } else { $current }
+            gh release download "v$v" --repo $env:GITHUB_REPOSITORY -p "LocalTranscriberPro-$v-Windows-x64-Setup.exe" -p release-manifest.json -p release-manifest.sig --dir "$base\$side"
+            if ($LASTEXITCODE) { throw 'Release download failed' }
+            python -m scripts.windows_maintenance authenticate --version $v --folder "$base\$side"
+            if ($LASTEXITCODE) { throw 'Invalid installer' }
+          }
+      - name: Compare installations and test the smaller update on the previous version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = Join-Path $env:RUNNER_TEMP 'maintenance'
+          $target = Join-Path $base 'app'
+          $result = Join-Path $base 'result'
+          function Install-CheckedPackage($setup) {
+            $proc = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="' + $target + '"')) -WindowStyle Hidden -Wait -PassThru
+            if ($proc.ExitCode -ne 0) { throw "Setup returned $($proc.ExitCode)" }
+          }
+          foreach ($side in 'before','after') {
+            $v = if ($side -eq 'before') { $env:PREVIOUS } else { $env:CURRENT }
+            Install-CheckedPackage "$base\$side\LocalTranscriberPro-$v-Windows-x64-Setup.exe"
+            python -m scripts.windows_maintenance snapshot --root $target --folder $result --file $side --version $v
+            if ($LASTEXITCODE) { throw 'Snapshot failed' }
+          }
+          python -m scripts.windows_maintenance build --root $target --folder $result
+          if ($LASTEXITCODE) { throw 'Update planning failed' }
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' /Qp "$base\maintenance.iss"
+          if ($LASTEXITCODE) { throw 'Update compilation failed' }
+          Install-CheckedPackage "$base\before\LocalTranscriberPro-$env:PREVIOUS-Windows-x64-Setup.exe"
+          python -m scripts.windows_maintenance verify --root $target --folder $result --file before
+          if ($LASTEXITCODE) { throw 'Base installation mismatch' }
+          Install-CheckedPackage "$result\LocalTranscriberPro-Maintenance.exe"
+          python -m scripts.windows_maintenance verify --root $target --folder $result --file after
+          if ($LASTEXITCODE) { throw 'Result differs from the full installation' }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B73984E1-D932-4C45-A042-CE70D7C29D4A}_is1'
+          if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $env:CURRENT) { throw 'Incorrect registered version' }
+          $hash = (Get-FileHash -LiteralPath "$result\LocalTranscriberPro-Maintenance.exe" -Algorithm SHA256).Hash
+          Write-Output "Verified update SHA-256 $hash"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-maintenance
+          path: ${{ runner.temp }}/maintenance/result
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 3

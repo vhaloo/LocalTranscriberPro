@@ -96,10 +96,17 @@ Before release, compare `catalogue_budget()` and the installer/README estimates 
 
 Run `python scripts/qa_workspace.py` with isolated data and no model/microphone load; Linux CI uses Xvfb. It checks all tasks at 1320×990 and 1024×768, settings, literal/bounded/Arabic search, reading restoration and language rebuild with the audience open. Also retain `qa_click_speech.py`, `qa_conversation33.py` and the original GUI self-check. Native source and installed-runtime checks complement these UI tests. Keep at most the three most recent verified local versions after a successful upgrade; never prune the active runtime, model caches or current user data.
 
-## Review and history checks in 4.0
+## Review and history checks in 4.1
 
-Run `xvfb-run -a -s "-screen 0 1920x1200x24" python scripts/qa_studio.py` on Linux. The command exercises the desktop with temporary profiles, sample turns and simulated audio hardware. To refresh the public images, use an isolated Xvfb display with `LTP_ISOLATED_DISPLAY=1`, an English locale and `--capture artifacts/gallery`. Review the ten windows for private information and update the file digests in `docs/images/current-release.json` before publication.
+Run `xvfb-run -a -s "-screen 0 1920x1200x24" python scripts/qa_studio.py` on Linux. The command exercises the desktop with temporary profiles, sample turns and simulated audio hardware. To refresh the public images, use an isolated Xvfb display with `LTP_ISOLATED_DISPLAY=1`, an English locale and `--capture artifacts/gallery`. Review the eleven windows for private information and update the file digests in `docs/images/current-release.json` before publication.
 
+## Testing a Windows maintenance update
+
+The optional [maintenance workflow](../.github/workflows/windows-maintenance.yml) is for maintainers with two **published, signed** Windows x64 releases. It never modifies a release. Supply the previous version without the leading v. The checked-out source provides the destination version.
+
+The runner verifies both publisher signatures, inventories two clean installations and builds a small Inno Setup package from their differences. It then installs the earlier version again, applies the changes and checks all application file hashes and the registered version. The resulting workflow artifact expires after three days. Standard updates continue to use the full signed installer.
+
+For a supervised upgrade, verify the workflow revision, installer digests and artifact checksum. Close the app. Compare the complete local inventory with the workflow's before.json using `python -m scripts.windows_maintenance verify --root APP --folder ARTIFACT --file before`. Stop on any mismatch, including unexpected files or linked directories. Keep a rollback copy of affected files and uninstaller metadata. After applying the matching maintenance package, repeat the verification with `--file after` and check the registry, saved settings and session history before launching the app.
 ## Guided setup and settings regression checks (3.7)
 
 Run `python scripts/qa_guided_setup.py` with an available desktop, or through Xvfb on Linux. It uses isolated settings/history and a simulated level-only microphone. It verifies explained controls, F1/Escape help, no-download translation preference saving, cancelled and reviewed wizard behavior, no unexpected recording/inference, model/tuning retention, bilingual transcript preservation, locale rebuilding, restart and widget-owned callback cleanup. No private audio or conversation is part of the fixture.

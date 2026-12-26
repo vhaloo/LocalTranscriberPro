@@ -5,8 +5,30 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
+
+
+def _validate_license(content: bytes) -> None:
+    if len(content) > 1024 * 1024 or b"Node.js" not in content or b"Permission" not in content:
+        raise ValueError("Invalid Node redistribution license")
+
+
+def _download_license(version: str) -> bytes:
+    url = f"https://raw.githubusercontent.com/nodejs/node/{version}/LICENSE"
+    for delay in (1, 3, 9, 0):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                content = response.read(1024 * 1024 + 1)
+            _validate_license(content)
+            return content
+        except (urllib.error.URLError, TimeoutError) as error:
+            if not delay or (isinstance(error, urllib.error.HTTPError) and error.code not in {429, 500, 502, 503, 504}):
+                raise
+            time.sleep(delay)
+    raise RuntimeError("Could not prepare the Node license")
 
 
 def main() -> None:
@@ -22,13 +44,9 @@ def main() -> None:
     marker = folder / "version.txt"
     license_file = folder / "LICENSE.txt"
     if not license_file.is_file() or not marker.is_file() or marker.read_text(encoding="utf-8").strip() != version:
-        url = f"https://raw.githubusercontent.com/nodejs/node/{version}/LICENSE"
-        with urllib.request.urlopen(url, timeout=30) as response:
-            content = response.read(1024 * 1024 + 1)
-        if len(content) > 1024 * 1024 or b"Node.js" not in content or b"Permission" not in content:
-            raise ValueError("Invalid Node redistribution license")
-        license_file.write_bytes(content)
+        license_file.write_bytes(_download_license(version))
         marker.write_text(version + "\n", encoding="utf-8")
+    _validate_license(license_file.read_bytes())
     print(f"Packaging Node {version} and its license")
 
 
