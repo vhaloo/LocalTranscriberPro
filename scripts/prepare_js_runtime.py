@@ -18,9 +18,13 @@ def _validate_license(content: bytes) -> None:
 
 def _download_license(version: str) -> bytes:
     url = f"https://raw.githubusercontent.com/nodejs/node/{version}/LICENSE"
-    for delay in (1, 3, 9, 0):
+    api = urllib.request.Request(
+        f"https://api.github.com/repos/nodejs/node/contents/LICENSE?ref={version}",
+        headers={"Accept": "application/vnd.github.raw+json"},
+    )
+    for endpoint, delay in ((url, 1), (api, 3), (url, 9), (api, 0)):
         try:
-            with urllib.request.urlopen(url, timeout=30) as response:
+            with urllib.request.urlopen(endpoint, timeout=30) as response:
                 content = response.read(1024 * 1024 + 1)
             _validate_license(content)
             return content

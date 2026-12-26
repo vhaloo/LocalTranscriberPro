@@ -17,7 +17,9 @@ def test_license_retry_is_bounded_and_uses_matching_version(monkeypatch):
     monkeypatch.setattr(prepare_js_runtime.time, "sleep", delays.append)
     assert prepare_js_runtime._download_license("v22.12.0") == response
     assert delays == [1, 3]
-    assert all(call.args == (url,) for call in request.call_args_list)
+    first, fallback, last = request.call_args_list
+    assert first.args == last.args == (url,)
+    assert fallback.args[0].full_url == "https://api.github.com/repos/nodejs/node/contents/LICENSE?ref=v22.12.0"
 
 
 def test_missing_or_invalid_license_stops_packaging(monkeypatch):

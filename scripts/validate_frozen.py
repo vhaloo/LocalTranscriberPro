@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import hashlib
 import http.server
 import json
 import shutil
@@ -12,10 +13,40 @@ import threading
 from pathlib import Path
 
 import requests
-from faster_whisper import WhisperModel
 from platformdirs import user_cache_dir
 
+SAMPLE_SHA256 = "63a4b1e4c1dc655ac70961ffbf518acd249df237e5a0152faae9a4a836949715"
+
+
+def prepare_sample(folder):
+    """Require the same test recording for all builds and installer checks."""
+    sample = folder / "jfk.flac"
+    cached = folder.parent / "packaged-smoke" / "jfk.flac"
+    if cached.is_file() and hashlib.sha256(cached.read_bytes()).hexdigest() == SAMPLE_SHA256:
+        if sample != cached:
+            shutil.copyfile(cached, sample)
+        return sample
+    last_error = None
+    for url in (
+        "https://raw.githubusercontent.com/openai/whisper/main/tests/jfk.flac",
+        "https://api.github.com/repos/openai/whisper/contents/tests/jfk.flac?ref=main",
+    ):
+        try:
+            response = requests.get(url, headers={"Accept": "application/vnd.github.raw+json"}, timeout=60)
+            response.raise_for_status()
+        except requests.RequestException as error:
+            last_error = error
+            continue
+        if hashlib.sha256(response.content).hexdigest() != SAMPLE_SHA256:
+            raise ValueError("Unexpected test recording")
+        sample.write_bytes(response.content)
+        return sample
+    raise RuntimeError("Test recording unavailable") from last_error
+
+
 if __name__ == '__main__':
+    from faster_whisper import WhisperModel
+
     parser = argparse.ArgumentParser()
     parser.add_argument('executable', type=Path)
     parser.add_argument('--folder', type=Path, default=Path('artifacts/packaged-smoke'))
@@ -24,10 +55,7 @@ if __name__ == '__main__':
     executable = args.executable.resolve()
     folder = args.folder.resolve()
     folder.mkdir(parents=True, exist_ok=True)
-    response = requests.get('https://raw.githubusercontent.com/openai/whisper/main/tests/jfk.flac', timeout=60)
-    response.raise_for_status()
-    sample = folder / 'jfk.flac'
-    sample.write_bytes(response.content)
+    sample = prepare_sample(folder)
     # Prepare locally before the genuine executable is required to stay offline.
     model = WhisperModel('tiny', device='cpu', download_root=str(Path(user_cache_dir('LocalTranscriberPro', 'Vhaloo')) / 'models'))
     del model
