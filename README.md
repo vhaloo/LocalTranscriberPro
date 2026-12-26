@@ -10,7 +10,7 @@
 
 Transcribe a meeting, work through a batch of audio or video files, or hold a conversation in two languages with an optional third translation. Speech recognition, translation, speaker analysis and reading aloud run on your computer. You can use prepared models offline without an account or API key. Internet access is used for requested downloads and enabled update checks.
 
-**Several languages in one recording?** Leave **Spoken language** on automatic and **Detect per turn** on. Multilingual Whisper checks again after natural pauses in files and imported videos. In our French, English and Bengali sample, this recovered all six turns. Very short replies and switches without pauses can still be missed. [Test details](docs/VALIDATION_4.1.md#mixed).
+**Several languages in one recording?** Leave **Spoken language** on automatic and **Detect per turn** on. Multilingual Whisper checks again after natural pauses in files and imported videos. In our French, English and Bengali sample, this recovered all six turns. Very short replies and switches without pauses can still be missed. [Test details](docs/VALIDATION_4.1.md#mixed). In a wider test, the expected language label matched 55 of 70 clips. [See the 35 sample sets and errors](docs/VALIDATION_4.1.md#mixed70).
 
 ## New in 4.1.0 / Nouveautés
 
@@ -287,7 +287,7 @@ The current application starts from `main.py`; native builds use `packaging/Loca
 
 Choisissez votre langue, lancez l'enregistrement et parlez chacun votre tour. L'original apparaît en blanc, la traduction juste dessous en vert. Deux langues détectées avec suffisamment de confiance forment automatiquement une paire : chaque interlocuteur est traduit vers l'autre. Vous pouvez fixer l'autre langue et ajouter une troisième traduction en bleu. Les menus permettent une recherche par nom ou code de langue.
 
-**Plusieurs langues dans un fichier ?** Gardez la langue automatique, la détection de parole et **Langue par tour** activées. Whisper multilingue reconnaît la langue après les pauses, y compris pour les vidéos importées. Notre essai français, anglais et bengali a restitué les six interventions. Les réponses très brèves et les changements sans pause peuvent encore échapper au modèle. [Résultats des essais](docs/VALIDATION_4.1.md#mixed).
+**Plusieurs langues dans un fichier ?** Gardez la langue automatique, la détection de parole et **Langue par tour** activées. Whisper multilingue reconnaît la langue après les pauses, y compris pour les vidéos importées. Notre essai français, anglais et bengali a restitué les six interventions. Les réponses très brèves et les changements sans pause peuvent encore échapper au modèle. [Résultats des essais](docs/VALIDATION_4.1.md#mixed). Sur un essai plus large, la langue détectée correspondait à celle attendue pour 55 des 70 extraits. [Voir les 35 groupes et les erreurs](docs/VALIDATION_4.1.md#mixed70).
 
 **Réviser** (Ctrl+J) combine recherche, langue parlée, locuteur, repères et vérifications. Cliquez sur la chronologie pour retrouver un passage. Dans l’éditeur, choisissez la langue puis **Faire réécouter à l’IA** pour obtenir une proposition locale si le son est conservé. Vous décidez du texte à enregistrer. La troisième ligne peut être corrigée séparément.
 
