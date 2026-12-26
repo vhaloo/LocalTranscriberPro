@@ -8,9 +8,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import av
-import yt_dlp
-
 from src.storage import ONLINE_RESERVE, available_bytes
 from src.video_engine import prepared_engine
 from src.youtube_utils import (
@@ -38,6 +35,8 @@ def emit(kind, **values):
 
 
 def valid_audio(path: Path) -> bool:
+    import av
+
     try:
         with av.open(str(path)) as container:
             audio = next(iter(container.streams.audio), None)
@@ -62,6 +61,9 @@ class QuietLogger:
 
 
 def _embedded_download(url, directory, options, selector):
+    # The separately verified engine never needs the embedded downloader.
+    import yt_dlp
+
     def progress(data):
         downloaded = data.get("downloaded_bytes") or 0
         total = data.get("total_bytes") or data.get("total_bytes_estimate") or 0

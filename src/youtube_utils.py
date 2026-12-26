@@ -172,9 +172,12 @@ def download_online_audio(url, output_dir, progress_callback=None, cancel_event=
             if time.monotonic() > deadline:
                 raise VideoDownloadError("network")
             line = events.readline(64 * 1024)
-            if not line:
-                if process.poll() is not None:
+            if not line and process.poll() is not None:
+                # The child may have written its final event between EOF and poll().
+                line = events.readline(64 * 1024)
+                if not line:
                     raise VideoDownloadError("extractor")
+            if not line:
                 time.sleep(0.12)
                 continue
             pending += line
@@ -199,7 +202,14 @@ def download_online_audio(url, output_dir, progress_callback=None, cancel_event=
                 path = Path(event.get("path", ""))
                 if path.parent.resolve() != job.resolve() or not path.is_file() or path.is_symlink():
                     raise VideoDownloadError("output")
-                process.wait(timeout=10)
+                # On slow disks the worker can take a while to unload its libraries.
+                # Keep Stop responsive even after it emits the final filename.
+                until = time.monotonic() + 30
+                while process.poll() is None:
+                    check_cancelled(cancel_event)
+                    if time.monotonic() >= until:
+                        raise VideoDownloadError("extractor")
+                    time.sleep(0.1)
                 if process.returncode != 0:
                     raise VideoDownloadError("extractor")
                 check_cancelled(cancel_event)

@@ -70,6 +70,32 @@ def test_http_audio_real_worker_is_readable_compressed_or_original_and_owned_cle
     assert audio.is_file() and cookies.is_file()
 
 
+def test_worker_final_event_between_eof_and_exit_is_not_lost(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    class FinishingWorker:
+        returncode = None
+
+        def __init__(self, command, **_kwargs):
+            self.folder = Path(command[-1]).parent
+
+        def poll(self):
+            if self.returncode is None:
+                target = self.folder / "finished.wav"
+                target.write_bytes(b"worker result")
+                event = {"event": "complete", "path": str(target)}
+                (self.folder / "events.jsonl").write_text(json.dumps(event) + "\n", encoding="utf-8")
+                self.returncode = 0
+            return self.returncode
+
+    monkeypatch.setattr("src.youtube_utils.subprocess.Popen", FinishingWorker)
+    monkeypatch.setattr("src.youtube_utils.available_bytes", lambda *_: 4 * 1024**3)
+    path = download_online_audio("https://example.org/clip.wav", tmp_path)
+    assert Path(path).read_bytes() == b"worker result"
+    cleanup_online_audio(path)
+    assert not list(tmp_path.iterdir())
+
+
 def test_cancel_stalled_metadata_terminates_worker_without_waiting_for_socket_timeout(tmp_path):
     entered = threading.Event()
     release = threading.Event()
@@ -95,7 +121,12 @@ def test_cancel_stalled_metadata_terminates_worker_without_waiting_for_socket_ti
         thread = threading.Thread(target=run, daemon=True)
         thread.start()
         try:
-            assert entered.wait(12), "Worker never reached the local test server"
+            # A cold worker import can take time on a busy Windows machine.
+            # Start the six-second cancellation clock when the request arrives.
+            deadline = time.monotonic() + 60
+            while not entered.wait(0.1):
+                assert thread.is_alive(), f"Worker exited before connecting: {results!r}"
+                assert time.monotonic() < deadline, "Worker never reached the local test server"
             started = time.monotonic()
             cancel.set()
             thread.join(timeout=6)
